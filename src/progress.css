@@ -1,99 +1,123 @@
-.stat, .daily, .daily strong, .balance, .award, .award strong, .earnings h2, .earnings p {
-  display: flex; align-items: center; gap: 8px;
-}
-.stat { padding: 0 16px; font-size: 17px }
-.stat .extended { margin-left: -4px }
+/* Progression, shop, coins & cosmetic room accents */
+
 .coin {
-  display: inline-grid; place-items: center; width: 1.32em; height: 1.32em;
-  border-radius: 50%; background: linear-gradient(#ffe97c,#ffad2e); border: 2px solid #ffdc61;
-  box-shadow: inset 0 2px #ef941d,0 2px #c36c19; color: #e38413; flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 1.28em;
+  height: 1.28em;
+  border-radius: 50%;
+  background: linear-gradient(#ffe97c, #ffad2e);
+  border: 2px solid #ffdc61;
+  box-shadow: inset 0 2px #ef941d, 0 2px #c36c19;
+  color: #e38413;
+  flex-shrink: 0;
 }
-.coin svg { width: 76%; height: 76% }
-.menu .shop-button { padding: 0 17px }
-.daily {
-  text-align: left; gap: 14px; padding: 12px 18px; font-size: 15px; font-weight: 750;
-  border-radius: 20px; border: 1px solid var(--line); background: var(--glass); box-shadow: inset 0 2px #fff1,0 4px 10px #02101d66;
-}
-.daily:hover { border-color: var(--gold) }
-.daily > svg:first-child { width: 31px; height: 31px; color: var(--gold) }
-.daily b, .sheet h3 { display: block; color: var(--gold); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; font-weight: 900 }
-.daily strong, .award strong, .balance { color: var(--gold); margin-left: auto; font-weight: 900; gap: 5px }
-.balance { margin-right: 6px }
-.sheet h3 { margin: 20px 0 8px }
-.sheet p { font-size: 15px; margin: 8px 0; color: #d1e3f6 }
-.reset { display: block; margin: 16px auto 0; color: #ff9cac; min-height: 44px; padding: 0 15px; border-radius: 14px; border: 1px solid #fb718555 }
-.award { padding: 12px 0; border-bottom: 1px solid var(--line) }
-.award small, .shelf small { display: block; color: #bbd3e8 }
-.shelf { display: grid; grid-template-columns: repeat(auto-fit,minmax(80px,1fr)); gap: 6px }
-.shelf button { background: #09172a; border-radius: 16px; border: 1px solid var(--line); padding: 12px 2px }
-.shelf i { display: block; width: 28px; height: 28px; margin: auto auto 7px; border-radius: 50%; box-shadow: inset 0 -5px #0002,inset 3px 3px #fff6 }
-.shelf button[aria-pressed=true] { background: #164443; border-color: var(--mint) }
-.shelf button:disabled[aria-pressed=false] small:last-child { color: #ffae9e }
-.earnings h2 { font-weight: 900; color: var(--gold); margin-bottom: 10px }
-.earnings p, .earnings h2 { justify-content: space-between; font-size: 14px }
-.earnings h2 span { margin-left: auto }
-.earnings > div { color: var(--mint); margin-top: 8px; font-size: 14px }
-.plant { display: none }
-.plant svg { position: absolute; width: 25px; height: 25px; left: 3px; top: -4px }
-.plant::after {
-  content: ''; position: absolute; inset: 16px 5px 0; border-radius: 4px 4px 8px 8px;
-  background: linear-gradient(115deg,#ffd9a9,#ea7b4b); border-top: 3px solid #ffe4ba;
-}
-[data-plant=sprout] .plant {
-  display: block; position: absolute; left: 4px; width: 30px; height: 30px;
-  stroke: #a8f7a5; fill: #3cba6f; filter: drop-shadow(0 3px 1px #051c25);
-}
-[data-plant=sprout] .coach { padding-inline: 36px }
-[data-light=aurora] .light { background: linear-gradient(115deg,#1533e233 30%,#26f8c469 48%,#6500dd4a 68%,#e903ff40); mix-blend-mode: screen }
-[data-phone=lime] { --case: #baff59 }
-[data-phone=lemon] { --case: #ffdb49 }
-[data-effect=stars] .room i {
-  width: 16px; height: 16px; background: #eacfff;
-  clip-path: polygon(50% 0,63% 38%,100% 50%,63% 62%,50% 100%,37% 62%,0 50%,37% 38%);
-}
-[data-desk=plum] { --panel: #342650; --edge: #cbacff }
-[data-desk=maple] { --panel: #482b2b; --edge: #ffbe86 }
-.world:not([data-desk=ocean]) .board section button, .world:not([data-desk=ocean]) .tools button {
-  background: var(--panel); border-color: color-mix(in srgb,var(--edge) 40%,transparent)
-}
-.world:not([data-desk=ocean]) .board section button[aria-pressed=true] { border: 2px solid var(--edge) }
-.world:not([data-desk=ocean]) .board section button svg { color: var(--edge) }
-.world:not([data-desk=ocean]) .desk .hold-button:enabled { background: var(--edge); box-shadow: 0 4px var(--panel) }
-@media (max-width: 800px), (max-aspect-ratio: 1/1) {
-  .extended { display: none }
-  .stat { font-size: 14px; padding: 0 9px; gap: 4px }
-  .stat svg:not(.coin svg) { width: 18px }
-  .menu .shop-button { padding: 0 }
-  .daily { width: 100%; padding: 10px; font-size: 12px; gap: 8px; line-height: 1.35 }
-  .daily b { font-size: 10px }
-  .daily > svg:first-child { width: 23px }
-  .daily > svg:last-child { display: none }
-  .sheet { padding: 16px }
-  .sheet h2 { font-size: 23px }
-}
-@media (min-width: 1024px) {
-  .report { grid-template-columns: 1.25fr 1fr; max-width: 1030px }
-  .report header { grid-column: 1; grid-row: 1 }
-  .report section:first-of-type { grid-column: 1; grid-row: 2 }
-  .report section.grid { grid-column: 1; grid-row: 3 }
-  .report > section:last-of-type { grid-column: 2; grid-row: 1 / span 2; align-content: center }
-  .report > div:last-child { grid-column: 2; grid-row: 3; align-self: center }
-  .report .text-xs { font-size: 14px }
+.coin svg { width: 74%; height: 74%; }
+
+.balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold);
+  margin-left: auto;
+  margin-right: 6px;
+  font-weight: 900;
 }
 
-.scenario, .option, .sheet input:not([type=checkbox]) {
-  border: 1px solid var(--line); border-radius: 14px; background: #0d2037ed; width: 100%;
+.reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 14px auto 0;
+  color: #ff9cac;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  background: rgba(127, 29, 29, 0.2);
+  font-weight: 700;
+  width: 100%;
 }
-.scenario { display: flex; padding: 0 16px; align-items: center; gap: 10px; min-height: 48px; font-weight: 800 }
-.scenario span { margin-left: auto; font-size: 14px; color: #c6def1 }
-.scenario svg:first-child { color: var(--mint) }
-.option { display: block; padding: 9px 12px; margin-bottom: 6px; text-align: left; color: #ccdef3; font-size: 14px }
-.option b { display: flex; align-items: center; justify-content: space-between; color: white; font-size: 16px }
-.option[aria-pressed=true] { border-color: var(--mint); background: #133941 }
-.sheet input:not([type=checkbox]) { padding: 9px 12px; margin: 3px 0 10px; display: block }
-.sheet form .primary { min-height: 48px; font-size: 18px; width: 100%; margin-top: 6px }
-@media(max-height:700px) {
-  .scenario { min-height:44px; font-size: 14px }
-  .pitch { margin-top: 16dvh }
-  .wordmark { margin-bottom: auto }
+
+.award {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.award small,
+.shelf small {
+  display: block;
+  color: #b7cde3;
+  font-size: 12px;
+}
+.award strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gold);
+  margin-left: auto;
+  font-weight: 900;
+  font-size: 13px;
+}
+
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+.shelf button {
+  background: linear-gradient(180deg, rgba(16, 36, 60, 0.92), rgba(8, 22, 40, 0.96));
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  padding: 12px 6px;
+  text-align: center;
+  box-shadow: 0 3px 0 rgba(4, 12, 24, 0.8);
+  transition: transform 120ms ease, border-color 140ms ease;
+}
+.shelf button:hover:not(:disabled) {
+  border-color: var(--mint);
+  transform: translateY(-1px);
+}
+.shelf i {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 -5px rgba(0, 0, 0, 0.2), inset 3px 3px rgba(255, 255, 255, 0.45);
+}
+.shelf button b {
+  font-size: 13px;
+  color: #f8fafc;
+}
+.shelf button[aria-pressed='true'] {
+  background: rgba(20, 74, 72, 0.9);
+  border-color: var(--mint);
+}
+.shelf button:disabled[aria-pressed='false'] small:last-child {
+  color: #ffae9e;
+}
+
+/* Cosmetic room & panel themes */
+[data-light='aurora'] .light {
+  background: linear-gradient(115deg, rgba(21, 51, 226, 0.22) 26%, rgba(38, 248, 196, 0.34) 48%, rgba(101, 0, 221, 0.28) 68%, rgba(233, 3, 255, 0.24));
+  mix-blend-mode: screen;
+}
+[data-phone='lime'] { --case: #baff59; }
+[data-phone='lemon'] { --case: #ffdb49; }
+[data-effect='stars'] .room i {
+  width: 14px;
+  height: 14px;
+  background: #eacfff;
+  clip-path: polygon(50% 0, 63% 38%, 100% 50%, 63% 62%, 50% 100%, 37% 62%, 0 50%, 37% 38%);
+}
+[data-desk='plum'] .panel-3d {
+  background: linear-gradient(155deg, rgba(58, 38, 86, 0.88), rgba(28, 18, 48, 0.94));
+  border-color: rgba(203, 172, 255, 0.34);
+}
+[data-desk='maple'] .panel-3d {
+  background: linear-gradient(155deg, rgba(78, 46, 38, 0.88), rgba(40, 22, 20, 0.94));
+  border-color: rgba(255, 190, 134, 0.34);
 }

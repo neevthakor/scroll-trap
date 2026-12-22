@@ -30,8 +30,11 @@ import {
 } from '../game/quest';
 import type { QuestRewardReceipt } from '../game/progress';
 import { Dialog } from './Dialog';
+import { LiveActivityBar } from './LiveActivityBar';
 import { Coin } from './Progress';
 import { SoundToggle } from './SoundToggle';
+import { TiltCard } from './TiltCard';
+import type { LiveActivityState } from '../game/tracker';
 
 export interface CompletedQuestSummary {
   task: string;
@@ -46,6 +49,7 @@ export interface CompletedQuestSummary {
 interface QuestFlowProps {
   activeQuest: ActiveQuest | null;
   completedSummary: CompletedQuestSummary | null;
+  activity: LiveActivityState;
   muted: boolean;
   storageAvailable: boolean;
   onUpdateActiveQuest: (next: ActiveQuest | null) => void;
@@ -62,6 +66,7 @@ interface QuestFlowProps {
 export function QuestFlow({
   activeQuest,
   completedSummary,
+  activity,
   muted,
   storageAvailable,
   onUpdateActiveQuest,
@@ -168,6 +173,8 @@ export function QuestFlow({
             <p className="text-center text-[11px] text-slate-400">
               Outcomes are self-reported. Scroll Trap cannot verify what happened away from the screen.
             </p>
+
+            <LiveActivityBar activity={activity} />
 
             <div className="flex flex-col gap-2">
               <button
@@ -285,12 +292,12 @@ export function QuestFlow({
     const pct = Math.min(100, Math.round((activeQuest.elapsedMs / activeQuest.durationMs) * 100));
 
     return (
-      <main className="desk relative flex h-[100dvh] w-full flex-col overflow-hidden">
-        <header className="relative z-20 flex shrink-0 items-center justify-between px-4 py-3">
+      <main className="flex min-h-[100dvh] w-full flex-col px-4 py-4">
+        <header className="relative z-20 mx-auto flex w-full max-w-2xl shrink-0 items-center justify-between py-1">
           <button
             type="button"
             onClick={onBackHome}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/75 px-3 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+            className="pill-3d inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-200"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Home</span>
@@ -298,7 +305,7 @@ export function QuestFlow({
           <SoundToggle muted={muted} onToggle={onToggleMute} compact />
         </header>
 
-        <section className="my-auto mx-auto flex w-full max-w-md flex-col items-center px-5 text-center gap-5">
+        <section className="mx-auto my-auto flex w-full max-w-md flex-col items-center py-6 text-center gap-5">
           <div className="space-y-1">
             <p className="text-xs font-bold uppercase tracking-widest text-done">
               Real Focus Quest · {activeQuest.durationMin} min
@@ -311,25 +318,27 @@ export function QuestFlow({
             </p>
           </div>
 
+          <TiltCard intensity={4} className="w-full">
           <div
             role="timer"
             aria-live="polite"
             aria-label={`${formatCountdown(activeQuest.remainingMs)} remaining`}
-            className="w-full rounded-3xl border border-slate-600/60 bg-[#0d2138e0] px-6 py-8 shadow-2xl"
+            className="panel-3d w-full rounded-3xl px-6 py-8"
           >
             <p className="font-mono text-6xl font-black tracking-tight text-slate-50 tabular-nums sm:text-7xl">
               {formatCountdown(activeQuest.remainingMs)}
             </p>
-            <p className="mt-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
+            <p className="mt-2 text-xs font-semibold uppercase tracking-widest text-slate-300">
               {paused ? 'Paused' : 'Put your phone away and work on your first step.'}
             </p>
-            <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="mt-5 h-2.5 w-full overflow-hidden rounded-full bg-slate-950/80 ring-1 ring-white/10">
               <div
                 className="h-full bg-emerald-400 transition-[width] duration-300"
                 style={{ width: `${pct}%` }}
               />
             </div>
           </div>
+          </TiltCard>
 
           {activeQuest.clockWarning && (
             <p className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">
@@ -406,13 +415,13 @@ export function QuestFlow({
   const validation = validateQuestDraft(taskInput, stepInput);
 
   return (
-    <main className="results subtle-scroll flex h-[100dvh] w-full justify-center overflow-y-auto px-4 py-5">
-      <div className="my-auto w-full max-w-md space-y-4">
+    <main className="flex min-h-[100dvh] w-full flex-col px-4 py-4">
+      <div className="mx-auto my-auto w-full max-w-md space-y-4">
         <header className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBackHome}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/75 px-3 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+            className="pill-3d inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-200"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Home</span>
@@ -420,7 +429,8 @@ export function QuestFlow({
           <SoundToggle muted={muted} onToggle={onToggleMute} compact />
         </header>
 
-        <section className="rounded-3xl border border-slate-700/70 bg-[#0e2239eb] p-5 shadow-2xl space-y-4">
+        <TiltCard intensity={4}>
+        <section className="panel-3d rounded-3xl p-5 space-y-4">
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-done">
               <Target className="h-3.5 w-3.5" />
@@ -518,6 +528,7 @@ export function QuestFlow({
             </p>
           </form>
         </section>
+        </TiltCard>
       </div>
     </main>
   );

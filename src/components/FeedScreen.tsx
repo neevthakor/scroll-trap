@@ -182,7 +182,7 @@ export function FeedScreen({
         </button>
       </div>
 
-      {/* Main swipeable card */}
+      {/* Main swipeable 3D stacked card */}
       <div
         onPointerDown={handlePointerDownCard}
         onPointerMove={handlePointerMoveCard}
@@ -190,6 +190,10 @@ export function FeedScreen({
         onPointerCancel={handlePointerCancelCard}
         className="relative flex flex-1 touch-none select-none items-center justify-center overflow-hidden px-3 pt-14 pb-24 sm:px-6"
       >
+        {/* 3D depth ghost cards behind active card */}
+        <div aria-hidden="true" className="feed-ghost feed-ghost-2" />
+        <div aria-hidden="true" className="feed-ghost feed-ghost-1" />
+
         {/* Subtle pop burst ring on swipe */}
         {!reducedMotion && popKey > 0 && (
           <div

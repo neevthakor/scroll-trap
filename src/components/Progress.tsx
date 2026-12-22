@@ -1,7 +1,9 @@
 import { Award, Check, Flame, Star, X } from 'lucide-react';
 import { achievements, items, questAchievements, rewards, type Slot } from '../config/rewards';
 import { currentQuestStreak, equip, localDay, type Progress } from '../game/progress';
+import type { LiveActivityState } from '../game/tracker';
 import { Dialog } from './Dialog';
+import { LiveActivityBar } from './LiveActivityBar';
 
 export function Coin() {
   return (
@@ -22,11 +24,13 @@ const groups: Record<Slot, string> = {
 export function ProgressDialog({
   panel,
   progress,
+  activity,
   onUpdate,
   onClose,
 }: {
-  panel: 'Progress' | 'Shop';
+  panel: 'Progress' | 'Shop' | 'Activity';
   progress: Progress;
+  activity: LiveActivityState;
   onUpdate: (next: Progress) => void;
   onClose: () => void;
 }) {
@@ -46,7 +50,28 @@ export function ProgressDialog({
         </button>
       </header>
 
-      {panel === 'Shop' ? (
+      {panel === 'Activity' ? (
+        <div className="space-y-4">
+          <LiveActivityBar activity={activity} />
+
+          <div>
+            <h3>Recent events</h3>
+            <ul className="space-y-1.5 text-xs">
+              {activity.events.slice(0, 10).map((ev) => (
+                <li
+                  key={ev.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-slate-900/60 px-3 py-2 text-slate-200"
+                >
+                  <span>{ev.label}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                    {new Date(ev.atMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : panel === 'Shop' ? (
         <>
           <p>
             Spend Focus Coins earned from quests on room cosmetics. No real money, ads, or payments.
@@ -102,7 +127,11 @@ export function ProgressDialog({
             </div>
           </div>
 
-          <p className="text-xs text-slate-300">
+          <div className="mt-3">
+            <LiveActivityBar activity={activity} />
+          </div>
+
+          <p className="mt-2 text-xs text-slate-300">
             Finish a timed Focus Quest and submit an honest check-in to earn +{rewards.questSession} coins (+{rewards.questProgressBonus} for progress, +{rewards.questCompletedBonus} for completing your first step). Streak counts at most 1 eligible quest per local day.
           </p>
 

@@ -26,6 +26,7 @@ import {
 } from './game/quest';
 import { getDayBand, loadMuted, saveMuted } from './game/selectors';
 import { createStoryState, type StoryState } from './game/story';
+import { useActivityTracker } from './hooks/useActivityTracker';
 import { MotionContext, useSystemMotion } from './hooks/useReducedMotion';
 
 type AppView = 'landing' | 'story' | 'quest';
@@ -39,10 +40,15 @@ export function App() {
   const [storageOk, setStorageOk] = useState(true);
   const [completedQuest, setCompletedQuest] = useState<CompletedQuestSummary | null>(null);
 
-  const [panel, setPanel] = useState<'Progress' | 'Shop' | null>(null);
+  const [panel, setPanel] = useState<'Progress' | 'Shop' | 'Activity' | null>(null);
   const [introOpen, setIntroOpen] = useState(false);
   const [introSource, setIntroSource] = useState<'auto' | 'manual'>('auto');
   const [pendingAfterIntro, setPendingAfterIntro] = useState<'story' | 'quest' | null>(null);
+
+  const inFeed = view === 'story' && story.phase === 'feed';
+  // Don't mark user "idle" while actively working away from screen during a Focus Quest
+  const trackIdle = view !== 'quest' || !activeQuest || activeQuest.status !== 'running';
+  const { activity, logEvent, resetActivity } = useActivityTracker(inFeed, trackIdle);
 
   const systemMotion = useSystemMotion();
   const [reduce, setReduce] = useState(() => {
@@ -70,7 +76,6 @@ export function App() {
     setStorageOk(saveActiveQuest(next));
   }, []);
 
-  // Multi-tab sync for progress and active quest
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'scroll_trap_progress_v1') {
@@ -99,6 +104,7 @@ export function App() {
       setIntroOpen(true);
       return;
     }
+    logEvent('Started distraction story', 'focused');
     setStory(createStoryState('internship'));
     setView('story');
   };
@@ -106,6 +112,7 @@ export function App() {
   const handleStartQuestClick = () => {
     soundEngine.unlock();
     setCompletedQuest(null);
+    logEvent('Opened real Focus Quest', 'focused');
     setView('quest');
   };
 
@@ -114,6 +121,7 @@ export function App() {
     setIntroOpen(false);
     setPendingAfterIntro(null);
     if (destination === 'story') {
+      logEvent('Started distraction story', 'focused');
       setStory(createStoryState('internship'));
       setView('story');
     } else {
@@ -129,7 +137,6 @@ export function App() {
   ) => {
     soundEngine.unlock();
     const actualMs = outcome === 'early_exit' ? quest.elapsedMs : quest.durationMs;
-    // Read latest persisted progress so cross-tab check-ins can never double-award
     const latestProgress = loadProgress();
     const { next, receipt } = finishQuest(
       latestProgress,
@@ -146,6 +153,12 @@ export function App() {
     );
     updateProgress(next);
     updateActiveQuest(null);
+    logEvent(
+      outcome === 'early_exit'
+        ? `Quest ended early: ${quest.task}`
+        : `Quest check-in (${outcome}): ${quest.task}`,
+      'focused'
+    );
     setCompletedQuest({
       task: quest.task,
       firstStep: quest.firstStep,
@@ -181,7 +194,7 @@ export function App() {
     <>
       {motionControl}
       <p className="text-xs text-slate-300">
-        Focus Coins, cosmetics, and Focus Quest history stay in this browser. Real focus quests are self-reported.
+        Activity tracking measures only tab visibility and in-app Feed time locally in this browser. Focus Coins, cosmetics, and Focus Quests are stored locally.
       </p>
       {!savedProgressOk && (
         <p className="text-xs text-amber-200">
@@ -194,11 +207,12 @@ export function App() {
         onClick={() => {
           if (
             window.confirm(
-              'Reset Focus Coins, quest history, achievements, and cosmetics? Your audio and motion settings stay.'
+              'Reset Focus Coins, quest history, activity log, achievements, and cosmetics? Your audio and motion settings stay.'
             )
           ) {
             updateProgress(initialProgress());
             updateActiveQuest(null);
+            resetActivity();
             setCompletedQuest(null);
           }
         }}
@@ -209,7 +223,7 @@ export function App() {
   );
 
   const roomBand = view === 'story' ? getDayBand(story.gameMinutes) : 'morning';
-  const screenTag = view === 'story' && story.phase === 'feed' ? 'feed' : view === 'landing' ? 'landing' : 'game';
+  const screenTag = inFeed ? 'feed' : view === 'landing' ? 'landing' : 'game';
 
   return (
     <MotionContext.Provider value={quiet}>
@@ -232,9 +246,11 @@ export function App() {
               questStreak={currentQuestStreak(progress, localDay())}
               muted={muted}
               hasActiveQuest={Boolean(activeQuest)}
+              activity={activity}
               onPlayStory={handlePlayStoryClick}
               onStartQuest={handleStartQuestClick}
               onOpenProgress={() => setPanel('Progress')}
+              onOpenActivity={() => setPanel('Activity')}
               onOpenShop={() => setPanel('Shop')}
               onOpenHowToPlay={() => {
                 setIntroSource('manual');
@@ -249,8 +265,10 @@ export function App() {
           {view === 'story' && (
             <StoryScreen
               story={story}
+              activity={activity}
               muted={muted}
               onChangeStory={setStory}
+              onLogEvent={logEvent}
               onToggleMute={handleToggleMute}
               onStartQuest={handleStartQuestClick}
               onBackHome={() => setView('landing')}
@@ -269,6 +287,7 @@ export function App() {
             <QuestFlow
               activeQuest={activeQuest}
               completedSummary={completedQuest}
+              activity={activity}
               muted={muted}
               storageAvailable={storageOk}
               onUpdateActiveQuest={updateActiveQuest}
@@ -287,6 +306,7 @@ export function App() {
           <ProgressDialog
             panel={panel}
             progress={progress}
+            activity={activity}
             onUpdate={updateProgress}
             onClose={() => setPanel(null)}
           />

@@ -103,11 +103,15 @@ Each quest session ID is stored in `awardedQuestIds` and rewarded **at most once
 
 ---
 
-## Local Setup, Build & Verification
+- **3D Responsive UI & Parallax Room:** Rebuilt CSS layering (removing conflicting unlayered selectors and fixed `overflow: hidden` clipping) with mouse-driven 3D room parallax, subtle perspective `TiltCard` glass panels, tactile 3D extruded buttons, 3D depth ghost cards inside the Feed, and full `prefers-reduced-motion` support.
+- **Real-Time Browser Activity Tracker (`scroll_trap_activity_v1`):** Live ticking local counters (`Focused`, `In Feed`, `Tab Away`, `Idle`), multi-segment activity bar, tab-switch and Feed-visit counts, and a recent event log viewable from the Landing pill or **Activity** dialog. Measures **only** browser tab visibility and in-app Feed/interaction state—it cannot see other apps or off-screen work.
+
+### Local Setup, Build & Verification
 
 ```bash
 npm ci                     # Install locked dependencies
 npm run dev                # Start local dev server (http://localhost:5173/)
+npm run verify:tracker     # Test real-time activity tracker, Feed/Away/Idle transitions & rollover
 npm run verify:story-quest # Test Story choices, 4x Feed reveal, Quest validation & timestamp timer
 npm run verify:progress    # Test v1->v2 migration, quest rewards, idempotency, streaks & storage safety
 npm run verify:bots        # Legacy deterministic simulation bot & reducer assertions

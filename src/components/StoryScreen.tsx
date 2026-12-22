@@ -33,11 +33,16 @@ import { FeedScreen } from './FeedScreen';
 import { RevealScreen } from './RevealScreen';
 import { SoundToggle } from './SoundToggle';
 import { Dialog } from './Dialog';
+import { LiveActivityBar } from './LiveActivityBar';
+import { TiltCard } from './TiltCard';
+import type { LiveActivityState } from '../game/tracker';
 
 interface StoryScreenProps {
   story: StoryState;
+  activity: LiveActivityState;
   muted: boolean;
   onChangeStory: (next: StoryState) => void;
+  onLogEvent: (label: string, mode?: 'focused' | 'feed' | 'away' | 'idle') => void;
   onToggleMute: () => void;
   onStartQuest: () => void;
   onBackHome: () => void;
@@ -62,8 +67,10 @@ function BeatIcon({ category }: { category: StoryBeat['category'] }) {
 
 export function StoryScreen({
   story,
+  activity,
   muted,
   onChangeStory,
+  onLogEvent,
   onToggleMute,
   onStartQuest,
   onBackHome,
@@ -202,13 +209,13 @@ export function StoryScreen({
 
   if (story.phase === 'pick') {
     return (
-      <main className="results subtle-scroll flex h-[100dvh] w-full justify-center overflow-y-auto px-4 py-5">
-        <div className="my-auto w-full max-w-lg space-y-4">
+      <main className="flex min-h-[100dvh] w-full flex-col px-4 py-4">
+        <div className="mx-auto my-auto w-full max-w-lg space-y-4">
           <header className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onBackHome}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/75 px-3 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+              className="pill-3d inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-200"
             >
               <ArrowLeft className="h-4 w-4" />
               <span>Home</span>
@@ -216,7 +223,8 @@ export function StoryScreen({
             <SoundToggle muted={muted} onToggle={onToggleMute} compact />
           </header>
 
-          <section className="rounded-3xl border border-slate-700/70 bg-[#0e2239eb] p-5 shadow-2xl space-y-4">
+          <TiltCard intensity={5}>
+          <section className="panel-3d rounded-3xl p-5 space-y-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-widest text-time">
                 Short simulated story · ~35s
@@ -254,6 +262,7 @@ export function StoryScreen({
               This challenge is a simulation designed to illustrate distraction—it does not predict your real-world outcomes.
             </p>
           </section>
+          </TiltCard>
         </div>
       </main>
     );
@@ -262,9 +271,10 @@ export function StoryScreen({
   if (story.phase === 'done') {
     const summary = getStorySummary(story);
     return (
-      <main className="results subtle-scroll flex h-[100dvh] w-full justify-center overflow-y-auto px-4 py-5">
-        <div className="my-auto w-full max-w-lg space-y-4">
-          <section className="rounded-3xl border border-slate-700/70 bg-[#0e2239eb] p-5 shadow-2xl space-y-4">
+      <main className="flex min-h-[100dvh] w-full flex-col px-4 py-5">
+        <div className="mx-auto my-auto w-full max-w-lg space-y-4">
+          <TiltCard intensity={4}>
+          <section className="panel-3d rounded-3xl p-5 space-y-4">
             <div className="space-y-1 text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-time">
                 Simulated story complete
@@ -354,6 +364,8 @@ export function StoryScreen({
               All clocks, progress, and time losses above are simulated game events.
             </p>
           </section>
+          </TiltCard>
+          <LiveActivityBar activity={activity} />
         </div>
       </main>
     );
@@ -364,18 +376,18 @@ export function StoryScreen({
   const remainingSimMin = Math.round(story.deadlineMin - story.gameMinutes);
 
   return (
-    <main className="desk relative flex h-[100dvh] w-full flex-col overflow-y-auto">
-      <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-slate-800/80 bg-[#091120]/85 px-3 py-2 backdrop-blur-md">
-        <div className="flex items-center gap-3">
+    <main className="flex min-h-[100dvh] w-full flex-col px-4 py-4">
+      <header className="relative z-20 mx-auto flex w-full max-w-lg shrink-0 items-center justify-between gap-2 pb-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onBackHome}
             aria-label="Leave story"
-            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-slate-700/70 bg-slate-900/70 text-slate-200 hover:bg-slate-800"
+            className="pill-3d inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl text-slate-200"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <div className="flex items-center gap-1.5" aria-label={`Simulated clock ${formatStoryClock(story.gameMinutes)}`}>
+          <div className="pill-3d inline-flex items-center gap-1.5 rounded-xl px-3 py-2" aria-label={`Simulated clock ${formatStoryClock(story.gameMinutes)}`}>
             <Clock className="h-4 w-4 text-time" />
             <span className="font-mono text-sm font-bold text-time tabular-nums">
               {formatStoryClock(story.gameMinutes)}
@@ -384,16 +396,16 @@ export function StoryScreen({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-slate-800/90 px-2 py-1 font-mono text-[11px] font-semibold text-slate-300">
+          <span className="pill-3d rounded-xl px-2.5 py-2 font-mono text-[11px] font-bold text-slate-200">
             Due {story.deadlineLabel}
           </span>
           <SoundToggle muted={muted} onToggle={onToggleMute} compact />
         </div>
       </header>
 
-      <div className="relative z-10 mx-auto my-auto flex w-full max-w-lg flex-col gap-3 px-4 py-4">
+      <div className="relative z-10 mx-auto my-auto flex w-full max-w-lg flex-col gap-3 py-2">
         {/* Goal & simulated progress */}
-        <section className="rounded-2xl border border-slate-700/70 bg-[#0e2239ea] p-4 shadow-xl">
+        <section className="panel-3d rounded-2xl p-4">
           <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
             <span>{scenario.title} · Simulated</span>
             <span className="font-mono text-time">
@@ -431,7 +443,7 @@ export function StoryScreen({
         {beat && (
           <section
             aria-label="Incoming notification choice"
-            className="rounded-3xl border-2 border-slate-500/80 bg-[#1a1831f5] p-5 shadow-2xl space-y-4"
+            className="panel-3d rounded-3xl border-2 border-slate-400/50 p-5 space-y-4"
           >
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-600/70 bg-slate-900/90">
@@ -451,12 +463,13 @@ export function StoryScreen({
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
+          <div className="mt-4 flex flex-col gap-2">
               {beat.isImportant && beat.readEffect && (
                 <button
                   type="button"
                   onClick={() => {
                     onPlayCue('click');
+                    onLogEvent(`Read important: ${beat.title}`, 'focused');
                     onChangeStory(storyChooseRead(story));
                   }}
                   className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-sky-400 px-4 text-sm font-extrabold text-slate-950 transition hover:bg-sky-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-200"
@@ -470,9 +483,10 @@ export function StoryScreen({
                 type="button"
                 onClick={() => {
                   onPlayCue('notif_dismiss');
+                  onLogEvent(`Dismissed: ${beat.title}`, 'focused');
                   onChangeStory(storyChooseDismiss(story));
                 }}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-500/15 px-4 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+                className="btn-3d-secondary w-full border-emerald-400/50 text-sm text-emerald-100"
               >
                 <X className="h-4 w-4" />
                 <span>{beat.dismissEffect.label}</span>
@@ -482,9 +496,10 @@ export function StoryScreen({
                 type="button"
                 onClick={() => {
                   onPlayCue('feed_enter');
+                  onLogEvent(`Opened Feed from: ${beat.title}`, 'feed');
                   onChangeStory(storyOpenFeed(story));
                 }}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-rose-400/45 bg-rose-500/15 px-4 text-sm font-bold text-rose-100 transition hover:bg-rose-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300"
+                className="btn-3d-secondary w-full border-rose-400/50 text-sm text-rose-100"
               >
                 <Sparkles className="h-4 w-4 text-amber-300" />
                 <span>{beat.feedCtaLabel}</span>
@@ -492,6 +507,10 @@ export function StoryScreen({
             </div>
           </section>
         )}
+
+        <TiltCard intensity={4}>
+          <LiveActivityBar activity={activity} />
+        </TiltCard>
       </div>
     </main>
   );
