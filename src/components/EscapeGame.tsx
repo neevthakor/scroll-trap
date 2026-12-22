@@ -209,6 +209,11 @@ export function EscapeGame({
   });
   const [customError, setCustomError] = useState<string | null>(null);
 
+  // Always open each new screen phase from the top on mobile
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [game.phase, showBuilder]);
+
   // Passive 4x simulated drift while inside the Feed
   useEffect(() => {
     if (game.phase !== 'feed') return;
@@ -309,7 +314,7 @@ export function EscapeGame({
     };
 
     return (
-      <main className="flex min-h-[100dvh] w-full flex-col px-4 pt-4 pb-10">
+      <main className="flex min-h-[100dvh] w-full flex-col px-4 pt-4 pb-12 [padding-bottom:max(3rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-2xl space-y-4 sm:my-auto">
           <header className="flex items-center justify-between gap-2">
             <button
@@ -535,7 +540,7 @@ export function EscapeGame({
           : 'border-rose-400/50 bg-rose-500/15 text-rose-200';
 
     return (
-      <main className="flex min-h-[100dvh] w-full flex-col px-4 pt-5 pb-10">
+      <main className="flex min-h-[100dvh] w-full flex-col px-4 pt-5 pb-12 [padding-bottom:max(3rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-lg space-y-4 sm:my-auto">
           <TiltCard intensity={3}>
             <section className="panel-3d rounded-3xl p-5 space-y-4">
@@ -638,7 +643,7 @@ export function EscapeGame({
   const remainingMin = Math.round(game.deadlineMin - game.gameMinutes);
 
   return (
-    <main className="flex min-h-[100dvh] w-full flex-col px-3 pt-3 pb-10 sm:px-4">
+    <main className="flex min-h-[100dvh] w-full flex-col px-3 pt-3 pb-12 [padding-bottom:max(3rem,env(safe-area-inset-bottom))] sm:px-4">
       <header className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2">
           <button

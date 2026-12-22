@@ -92,8 +92,13 @@ input:focus-visible {
 
 /* Safe 3D perspective card wrapper (NO preserve-3d to avoid Chromium hit-test/clipping bugs) */
 .card-3d-wrap {
-  perspective: 1100px;
   width: 100%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-3d-wrap {
+    perspective: 1100px;
+  }
 }
 
 .card-3d {
@@ -181,10 +186,11 @@ dialog::backdrop {
   padding: 20px;
   border: 1px solid rgba(182, 224, 255, 0.28);
   border-top-color: rgba(255, 255, 255, 0.3);
-  max-height: 88dvh;
+  max-height: 85dvh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   box-shadow:
     0 24px 70px rgba(0, 0, 0, 0.7),
     0 6px 0 rgba(4, 12, 24, 0.92),

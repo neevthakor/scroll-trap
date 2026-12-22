@@ -153,7 +153,7 @@ export function FeedScreen({
   return (
     <main
       onWheel={handleWheel} data-feed=""
-      className={`relative flex min-h-[100dvh] w-full flex-col overflow-x-clip overflow-y-auto bg-slate-950 ${
+      className={`relative flex min-h-[100dvh] w-full flex-col overflow-x-clip bg-slate-950 ${
         reducedMotion ? '' : 'anim-feed-expand'
       }`}
     >

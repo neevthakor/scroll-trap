@@ -15,7 +15,7 @@ createRoot(document.getElementById('root')!).render(
 );
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {
     // Restricted browsers can still play the loaded game.
   });
 }

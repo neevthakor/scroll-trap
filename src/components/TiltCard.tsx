@@ -39,11 +39,11 @@ export function TiltCard({ children, className = '', intensity = 6 }: TiltCardPr
         onPointerMove={handleMove}
         onPointerLeave={handleLeave}
         style={
-          quiet
+          quiet || !tilt.active
             ? undefined
             : {
                 transform: `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
-                transition: tilt.active ? 'transform 80ms ease-out' : 'transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+                transition: 'transform 80ms ease-out',
               }
         }
         className={`card-3d ${className}`}
