@@ -19,7 +19,6 @@ import {
 import { ESCAPE_BALANCE } from '../config/escapeBalance';
 import {
   computeEscapeResult,
-  ESCAPE_SCENARIOS,
   escapeChooseFinal,
   escapeDismissNotification,
   escapeExitReveal,
@@ -29,6 +28,7 @@ import {
   escapeSwipeFeed,
   escapeTickFeed,
   formatEscapeClock,
+  getAllEscapeScenarios,
   getEscapeScenario,
   solveEscapeChallenge,
   startEscapeRun,
@@ -36,6 +36,16 @@ import {
   type EscapeState,
   type SequenceChallenge,
 } from '../game/escape';
+import {
+  buildCustomScenario,
+  DISTRACTION_OPTIONS,
+  THEME_OPTIONS,
+  VIBE_OPTIONS,
+  type CustomStoryPrefs,
+  type DistractionStyle,
+  type StoryTheme,
+  type StoryVibe,
+} from '../game/customScenario';
 import { formatDuration } from '../game/selectors';
 import { FeedScreen } from './FeedScreen';
 import { RevealScreen } from './RevealScreen';
@@ -182,11 +192,22 @@ export function EscapeGame({
   onBackHome,
   onPlayCue,
 }: EscapeGameProps) {
-  const scenario = getEscapeScenario(game.scenarioId);
+  const scenario = getEscapeScenario(game.scenarioId, game.customScenario);
   const currentRound = game.rounds[game.roundIndex];
   const gameRef = useRef(game);
   gameRef.current = game;
   const rewardedRef = useRef<string | null>(null);
+  const allScenarios = useMemo(() => getAllEscapeScenarios(), []);
+
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [customPrefs, setCustomPrefs] = useState<CustomStoryPrefs>({
+    goal: '',
+    theme: 'study',
+    distraction: 'videos',
+    vibe: 'realistic',
+    deadlineHour: 20,
+  });
+  const [customError, setCustomError] = useState<string | null>(null);
 
   // Passive 4x simulated drift while inside the Feed
   useEffect(() => {
@@ -272,9 +293,24 @@ export function EscapeGame({
   }
 
   if (game.phase === 'pick') {
+    const startCustom = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!customPrefs.goal.trim()) {
+        setCustomError('Enter a short goal so we can tailor your challenges.');
+        return;
+      }
+      setCustomError(null);
+      const custom = buildCustomScenario(customPrefs);
+      onPlayCue('click');
+      rewardedRef.current = null;
+      const seed = game.demoMode ? ESCAPE_BALANCE.DEMO_SEED : Math.floor(Date.now() % 1_000_000);
+      onLogEvent(`Started custom story: ${custom.goal}`, 'focused');
+      onChange(startEscapeRun('custom', seed, game.demoMode, custom));
+    };
+
     return (
       <main className="flex min-h-[100dvh] w-full flex-col px-4 py-4">
-        <div className="mx-auto my-auto w-full max-w-lg space-y-4">
+        <div className="mx-auto my-auto w-full max-w-2xl space-y-4">
           <header className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -294,50 +330,193 @@ export function EscapeGame({
             </div>
           </header>
 
-          <TiltCard intensity={4}>
+          <TiltCard intensity={3}>
             <section className="panel-3d rounded-3xl p-5 space-y-4">
-              <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-widest text-time">
-                  Escape the Day · ~60–90s
-                </p>
-                <h1 className="mt-1 font-display text-3xl text-slate-50">Choose your scenario</h1>
-                <p className="mt-1 text-sm text-slate-300">
-                  Play 3 mini-challenges, handle interruptions, and make your final call before the deadline.
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-extrabold uppercase tracking-widest text-time">
+                    Escape the Day · {allScenarios.length} scenarios + custom
+                  </p>
+                  <h1 className="mt-1 font-display text-3xl text-slate-50">
+                    {showBuilder ? 'Create your own story' : 'Choose your story'}
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-300">
+                    {showBuilder
+                      ? 'Pick your goal and distraction weakness to generate a tailored 3-round run locally (rule-based, not an AI model).'
+                      : 'Pick from 8 real-life scenarios or build one tailored to your own goal.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomError(null);
+                    setShowBuilder((v) => !v);
+                  }}
+                  className="btn-3d-secondary shrink-0 border-sky-400/60 text-xs text-sky-100"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0 text-time" />
+                  <span>{showBuilder ? 'Browse 8 stories' : 'Custom Story Builder'}</span>
+                </button>
               </div>
 
-              <div className="space-y-2.5">
-                {ESCAPE_SCENARIOS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      onPlayCue('click');
-                      rewardedRef.current = null;
-                      const seed = game.demoMode
-                        ? ESCAPE_BALANCE.DEMO_SEED
-                        : Math.floor(Date.now() % 1_000_000);
-                      onLogEvent(`Started Escape the Day: ${item.title}`, 'focused');
-                      onChange(startEscapeRun(item.id as EscapeScenarioId, seed, game.demoMode));
-                    }}
-                    className="flex min-h-[72px] w-full items-center justify-between gap-3 rounded-2xl border border-slate-600/60 bg-slate-950/55 p-4 text-left transition hover:border-emerald-300 hover:bg-[#133a4e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-base font-extrabold text-white">{item.title}</p>
-                      <p className="text-xs text-slate-300">{item.goal}</p>
-                      <p className="mt-1 font-mono text-[11px] text-time">
-                        Deadline: {item.deadlineLabel} · {item.description}
+              {showBuilder ? (
+                <form onSubmit={startCustom} className="space-y-4">
+                  <div>
+                    <label htmlFor="custom-goal" className="block text-sm font-bold text-slate-100">
+                      What goal are you trying to finish?
+                    </label>
+                    <input
+                      id="custom-goal"
+                      type="text"
+                      maxLength={56}
+                      value={customPrefs.goal}
+                      onChange={(e) => setCustomPrefs((p) => ({ ...p, goal: e.target.value }))}
+                      placeholder="e.g. Practice guitar 30 min, Finish biology slides, Send invoice"
+                      className="mt-1 w-full rounded-xl border border-slate-600/80 bg-slate-950/75 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-300 focus:outline-none"
+                    />
+                    {customError && (
+                      <p role="alert" className="mt-1 text-xs font-semibold text-coral">
+                        {customError}
                       </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-bold uppercase tracking-wider text-slate-300">
+                      Life area
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {THEME_OPTIONS.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          aria-pressed={customPrefs.theme === t.id}
+                          onClick={() => setCustomPrefs((p) => ({ ...p, theme: t.id as StoryTheme }))}
+                          className={`min-h-[40px] rounded-xl border px-3 text-xs font-bold transition ${
+                            customPrefs.theme === t.id
+                              ? 'border-emerald-300 bg-emerald-500/25 text-white'
+                              : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
                     </div>
-                    <ArrowRight className="h-5 w-5 shrink-0 text-done" />
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-bold uppercase tracking-wider text-slate-300">
+                      Biggest distraction pull
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {DISTRACTION_OPTIONS.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          aria-pressed={customPrefs.distraction === d.id}
+                          onClick={() =>
+                            setCustomPrefs((p) => ({ ...p, distraction: d.id as DistractionStyle }))
+                          }
+                          className={`min-h-[40px] rounded-xl border px-3 text-xs font-bold transition ${
+                            customPrefs.distraction === d.id
+                              ? 'border-rose-300 bg-rose-500/25 text-white'
+                              : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <span className="block text-xs font-bold uppercase tracking-wider text-slate-300">
+                        Pace
+                      </span>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {VIBE_OPTIONS.map((v) => (
+                          <button
+                            key={v.id}
+                            type="button"
+                            aria-pressed={customPrefs.vibe === v.id}
+                            onClick={() => setCustomPrefs((p) => ({ ...p, vibe: v.id as StoryVibe }))}
+                            className={`min-h-[40px] rounded-xl border px-3 text-xs font-bold transition ${
+                              customPrefs.vibe === v.id
+                                ? 'border-sky-300 bg-sky-500/25 text-white'
+                                : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-500'
+                            }`}
+                          >
+                            {v.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-bold uppercase tracking-wider text-slate-300">
+                        Deadline
+                      </span>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {([13, 17, 20, 23] as const).map((hr) => (
+                          <button
+                            key={hr}
+                            type="button"
+                            aria-pressed={customPrefs.deadlineHour === hr}
+                            onClick={() => setCustomPrefs((p) => ({ ...p, deadlineHour: hr }))}
+                            className={`min-h-[40px] rounded-xl border px-3 font-mono text-xs font-bold transition ${
+                              customPrefs.deadlineHour === hr
+                                ? 'border-amber-300 bg-amber-500/25 text-white'
+                                : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-500'
+                            }`}
+                          >
+                            {hr > 12 ? `${hr - 12} PM` : `${hr} PM`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="submit" className="btn-3d-primary w-full text-base">
+                    <span>Generate &amp; Play Story</span>
+                    <ArrowRight className="h-4 w-4" />
                   </button>
-                ))}
-              </div>
+                </form>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {allScenarios.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onPlayCue('click');
+                        rewardedRef.current = null;
+                        const seed = game.demoMode
+                          ? ESCAPE_BALANCE.DEMO_SEED
+                          : Math.floor(Date.now() % 1_000_000);
+                        onLogEvent(`Started Escape the Day: ${item.title}`, 'focused');
+                        onChange(startEscapeRun(item.id as EscapeScenarioId, seed, game.demoMode));
+                      }}
+                      className="flex min-h-[82px] w-full items-center justify-between gap-2.5 rounded-2xl border border-slate-600/60 bg-slate-950/60 p-3.5 text-left transition hover:border-emerald-300 hover:bg-[#133a4e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-white">{item.title}</p>
+                        <p className="mt-0.5 text-xs text-slate-300 line-clamp-2">{item.goal}</p>
+                        <p className="mt-1 font-mono text-[10px] text-time">
+                          Due {item.deadlineLabel}
+                        </p>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-done" />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <p className="text-[11px] text-slate-400">
                 {game.demoMode
                   ? 'Demo Mode uses a fixed seed for repeatable walkthroughs. No permanent coins or streaks are awarded.'
-                  : 'All clocks and time losses inside Escape the Day are simulated.'}
+                  : 'All stories are deterministic local simulations—no external AI API or personal data leaves your browser.'}
               </p>
             </section>
           </TiltCard>
@@ -625,9 +804,9 @@ export function EscapeGame({
                     onPlayCue('click');
                     onChange(escapeReadNotification(game));
                   }}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-sky-400 px-4 text-sm font-extrabold text-slate-950 transition hover:bg-sky-300"
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-sky-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 transition hover:bg-sky-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-200"
                 >
-                  <MailOpen className="h-4 w-4" />
+                  <MailOpen className="h-4 w-4 shrink-0" />
                   <span>Read Message (−{ESCAPE_BALANCE.READ_MESSAGE_COST_MIN}m sim)</span>
                 </button>
 
@@ -637,9 +816,9 @@ export function EscapeGame({
                     onPlayCue('notif_dismiss');
                     onChange(escapeDismissNotification(game));
                   }}
-                  className="btn-3d-secondary w-full border-emerald-400/50 text-sm text-emerald-100"
+                  className="btn-3d-secondary w-full border-emerald-400/60 text-sm text-emerald-100"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-4 w-4 shrink-0 text-emerald-300" />
                   <span>Dismiss (save time)</span>
                 </button>
 
@@ -650,9 +829,9 @@ export function EscapeGame({
                     onLogEvent('Opened Feed from Escape the Day', 'feed');
                     onChange(escapeOpenFeed(game));
                   }}
-                  className="btn-3d-secondary w-full border-rose-400/50 text-sm text-rose-100"
+                  className="btn-3d-secondary w-full border-rose-400/60 text-sm text-rose-100"
                 >
-                  <Sparkles className="h-4 w-4 text-amber-300" />
+                  <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
                   <span>Open Feed (risks simulated time)</span>
                 </button>
               </div>
@@ -683,13 +862,13 @@ export function EscapeGame({
                     onPlayCue('task_complete');
                     onChange(escapeChooseFinal(game, 'ship_and_rest'));
                   }}
-                  className="btn-3d-primary w-full justify-between px-4 text-left text-sm"
+                  className="btn-3d-primary w-full flex-wrap justify-between gap-2 px-4 py-3 text-left text-sm"
                 >
-                  <span className="flex items-center gap-2">
-                    <Moon className="h-4 w-4" />
-                    Ship focused draft & rest
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Moon className="h-4 w-4 shrink-0" />
+                    <span>Ship focused draft &amp; rest</span>
                   </span>
-                  <span className="font-mono text-xs">+100 rest</span>
+                  <span className="shrink-0 font-mono text-xs">+100 rest</span>
                 </button>
 
                 <button
@@ -698,13 +877,13 @@ export function EscapeGame({
                     onPlayCue('click');
                     onChange(escapeChooseFinal(game, 'final_sprint'));
                   }}
-                  className="btn-3d-secondary w-full justify-between px-4 text-left text-sm border-sky-400/50"
+                  className="btn-3d-secondary w-full flex-wrap justify-between gap-2 border-sky-400/60 px-4 py-3 text-left text-sm text-sky-50"
                 >
-                  <span className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-sky-300" />
-                    Push through one final sprint
+                  <span className="flex min-w-0 items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-sky-300" />
+                    <span>Push through one final sprint</span>
                   </span>
-                  <span className="font-mono text-xs text-sky-200">+18% / −20 ⚡</span>
+                  <span className="shrink-0 font-mono text-xs text-sky-200">+18% / −20 ⚡</span>
                 </button>
 
                 <button
@@ -713,13 +892,13 @@ export function EscapeGame({
                     onPlayCue('feed_enter');
                     onChange(escapeChooseFinal(game, 'quick_scroll'));
                   }}
-                  className="btn-3d-secondary w-full justify-between px-4 text-left text-sm border-rose-400/50"
+                  className="btn-3d-secondary w-full flex-wrap justify-between gap-2 border-rose-400/60 px-4 py-3 text-left text-sm text-rose-50"
                 >
-                  <span className="flex items-center gap-2">
-                    <Eye className="h-4 w-4 text-rose-300" />
-                    Quick scroll break first
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Eye className="h-4 w-4 shrink-0 text-rose-300" />
+                    <span>Quick scroll break first</span>
                   </span>
-                  <span className="font-mono text-xs text-rose-200">Opens Feed</span>
+                  <span className="shrink-0 font-mono text-xs text-rose-200">Opens Feed</span>
                 </button>
               </div>
             </section>

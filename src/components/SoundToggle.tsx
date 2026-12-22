@@ -13,11 +13,11 @@ export function SoundToggle({ muted, onToggle, compact = false }: SoundTogglePro
       onClick={onToggle}
       aria-label={muted ? 'Unmute sound' : 'Mute sound'}
       aria-pressed={muted}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/70 text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${
-        compact ? 'min-h-[40px] min-w-[40px] px-2' : 'min-h-[44px] px-3 text-sm font-medium'
+      className={`pill-3d inline-flex items-center justify-center gap-1.5 rounded-2xl text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${
+        compact ? 'h-[42px] w-[42px] shrink-0' : 'min-h-[44px] px-3.5 text-sm font-bold'
       }`}
     >
-      {muted ? <VolumeX className="h-4 w-4 text-slate-400" /> : <Volume2 className="h-4 w-4 text-sky-400" />}
+      {muted ? <VolumeX className="h-[18px] w-[18px] text-slate-400" /> : <Volume2 className="h-[18px] w-[18px] text-sky-300" />}
       {!compact && <span>{muted ? 'Sound off' : 'Sound on'}</span>}
     </button>
   );

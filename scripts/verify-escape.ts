@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { ESCAPE_BALANCE } from '../src/config/escapeBalance';
 import {
   computeEscapeResult,
-  ESCAPE_SCENARIOS,
   escapeChooseFinal,
   escapeDismissNotification,
   escapeExitReveal,
@@ -11,13 +10,22 @@ import {
   escapeReadNotification,
   escapeSwipeFeed,
   escapeTickFeed,
+  getAllEscapeScenarios,
   solveEscapeChallenge,
   startEscapeRun,
 } from '../src/game/escape';
+import { buildCustomScenario } from '../src/game/customScenario';
 import { finishEscapeRun, initialProgress, loadProgress } from '../src/game/progress';
 
-// 1. Every scenario & every mini-challenge has a valid deterministic solution
-for (const scenario of ESCAPE_SCENARIOS) {
+// 1. Every scenario (all 8 + custom generated) & every mini-challenge has a valid deterministic solution
+const customTest = buildCustomScenario({
+  goal: 'Practice guitar 30 minutes',
+  theme: 'creative',
+  distraction: 'shopping',
+  vibe: 'realistic',
+  deadlineHour: 20,
+});
+for (const scenario of [...getAllEscapeScenarios(), customTest]) {
   for (const ch of scenario.challengePool) {
     if (ch.kind === 'focus_sequence') {
       assert.equal(ch.steps.length, 3, `${ch.id} must have 3 steps`);
@@ -30,6 +38,18 @@ for (const scenario of ESCAPE_SCENARIOS) {
     }
   }
 }
+
+// Verify custom generated story runs end-to-end
+let custRun = startEscapeRun('custom', 42, false, customTest);
+assert.equal(custRun.rounds.length, 3);
+custRun = solveEscapeChallenge(custRun, true);
+custRun = escapeDismissNotification(custRun);
+custRun = solveEscapeChallenge(custRun, true);
+custRun = escapeReadNotification(custRun);
+custRun = solveEscapeChallenge(custRun, true);
+custRun = escapeDismissNotification(custRun);
+custRun = escapeChooseFinal(custRun, 'ship_and_rest');
+assert.equal(custRun.phase, 'results');
 
 // 2. Full no-Feed perfect run -> Goal achieved, high score, awards coins ONCE
 let perfect = startEscapeRun('exam', ESCAPE_BALANCE.DEMO_SEED, false);

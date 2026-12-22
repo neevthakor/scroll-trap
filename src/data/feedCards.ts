@@ -164,8 +164,8 @@ export const FEED_CARDS: readonly FeedCard[] = [
     subline: 'Okay that one actually deserved five seconds.',
     likes: '2.4M',
     comments: '53.0K',
-    gradient: 'from-amber-400 via-yellow-500 to-orange-500',
-    accent: 'text-amber-950',
+    gradient: 'from-amber-600 via-orange-600 to-rose-600',
+    accent: 'text-amber-50',
     icon: 'flame',
   },
 ];

@@ -18,10 +18,16 @@ I pick up my phone for "five minutes," lose hours, and postpone studying, intern
 CHOOSE A SCENARIO → 3 MINI-CHALLENGES & NOTIFICATION CHOICES → FINAL CHOICE → RESULTS & SCORE BREAKDOWN → PLAY AGAIN OR START A REAL FOCUS QUEST
 ```
 
-### Three Scenarios
+### Eight Scenarios + Custom Story Builder
 - **Exam Tomorrow** (`4:00 PM → 7:30 PM` simulated) — review Chapter 1 before the evening mock quiz.
 - **Internship Deadline** (`9:30 AM → 1:00 PM` simulated) — submit a dataset summary before standup.
 - **Coding Challenge** (`5:00 PM → 8:30 PM` simulated) — fix a failing checkout bug before the demo.
+- **Fitness & Sleep Reset** (`8:00 PM → 11:00 PM` simulated) — move your body and protect bedtime.
+- **Creative Side Project** (`6:00 PM → 9:30 PM` simulated) — export a rough cut or portfolio draft.
+- **Clean Room & Reset** (`11:00 AM → 2:30 PM` simulated) — tidy your desk, laundry, and groceries.
+- **Job Application Sprint** (`10:00 AM → 1:30 PM` simulated) — tailor one resume and apply without comparison.
+- **Deep Reading Hour** (`7:00 PM → 10:00 PM` simulated) — read 20 pages without tab switching.
+- **Custom Story Builder (local rule-based generator, NOT an LLM):** enter your own goal, life area (`Study`, `Work`, `Fitness`, `Creative`, `Life & Chores`), biggest distraction pull (`Short videos`, `Group chats`, `Shopping drops`, `Hot takes & news`, `Shows & streaming`), pace (`Gentle`, `Realistic`, `Tight`), and deadline hour to generate a tailored 3-round run locally with zero external APIs.
 
 ### Three Playable Mini-Challenge Types (5–15 s each, zero speed penalty!)
 1. **Priority Sort** — pick the clearest, smallest first step from 4 options.

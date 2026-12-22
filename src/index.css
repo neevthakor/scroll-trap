@@ -2,6 +2,108 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .panel-3d {
+    background: linear-gradient(155deg, rgba(16, 36, 62, 0.96), rgba(8, 20, 38, 0.98));
+    border: 1px solid rgba(182, 224, 255, 0.28);
+    border-top-color: rgba(255, 255, 255, 0.32);
+    box-shadow:
+      0 18px 40px rgba(0, 8, 24, 0.58),
+      0 4px 0 rgba(4, 12, 24, 0.88),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .pill-3d {
+    background: linear-gradient(180deg, rgba(24, 52, 82, 0.96), rgba(10, 26, 46, 0.98));
+    border: 1px solid rgba(182, 224, 255, 0.28);
+    box-shadow:
+      0 5px 12px rgba(0, 10, 26, 0.42),
+      0 2px 0 rgba(4, 12, 26, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .pill-3d:hover {
+    border-color: var(--mint);
+    transform: translateY(-1px);
+  }
+
+  .pill-3d:active {
+    transform: translateY(2px);
+  }
+
+  .btn-3d-primary,
+  .primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 52px;
+    padding: 0.7rem 1.25rem;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #98ffe4 0%, #44e6c2 100%);
+    border: 2px solid #b5ffea;
+    color: #042838;
+    font-weight: 900;
+    line-height: 1.25;
+    box-shadow:
+      0 5px 0 #0f847d,
+      0 14px 28px rgba(0, 20, 44, 0.5),
+      0 0 28px rgba(72, 240, 204, 0.2);
+    transition: transform 120ms ease, filter 140ms ease, box-shadow 120ms ease;
+    cursor: pointer;
+  }
+
+  .btn-3d-primary:hover,
+  .primary:hover {
+    filter: brightness(1.06);
+    transform: translateY(-2px);
+    box-shadow:
+      0 7px 0 #0f847d,
+      0 18px 32px rgba(0, 20, 44, 0.55),
+      0 0 34px rgba(72, 240, 204, 0.28);
+  }
+
+  .btn-3d-primary:active,
+  .primary:active {
+    transform: translateY(3px);
+    box-shadow:
+      0 2px 0 #0f847d,
+      0 6px 12px rgba(0, 20, 44, 0.45);
+  }
+
+  .btn-3d-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0.65rem 1.1rem;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(24, 52, 82, 0.96), rgba(11, 27, 47, 0.98));
+    border: 1px solid rgba(182, 224, 255, 0.3);
+    color: #f1f5f9;
+    font-weight: 800;
+    line-height: 1.25;
+    box-shadow:
+      0 4px 0 rgba(5, 14, 28, 0.88),
+      0 10px 20px rgba(0, 12, 30, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: transform 120ms ease, border-color 140ms ease, background-color 140ms ease;
+    cursor: pointer;
+  }
+
+  .btn-3d-secondary:hover {
+    border-color: var(--mint);
+    transform: translateY(-1px);
+  }
+
+  .btn-3d-secondary:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(5, 14, 28, 0.88);
+  }
+}
+
 @layer base {
   *,
   *::before,
@@ -66,8 +168,8 @@
 }
 
 @keyframes feedExpand {
-  0% { opacity: 0.7; transform: perspective(900px) rotateX(16deg) scale(0.9); }
-  100% { opacity: 1; transform: perspective(900px) rotateX(0deg) scale(1); }
+  0% { opacity: 0.75; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes popBurst {
@@ -96,7 +198,7 @@
 .anim-notif-shake { animation: notifShake 420ms ease-in-out infinite; }
 .anim-card-next { animation: cardEnterNext 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 .anim-card-prev { animation: cardEnterPrev 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-.anim-feed-expand { animation: feedExpand 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.anim-feed-expand { animation: feedExpand 240ms cubic-bezier(0.16, 1, 0.3, 1); }
 .anim-pop-burst { animation: popBurst 380ms ease-out forwards; }
 .anim-pulse-soft { animation: pulseSoft 1.4s ease-in-out infinite; }
 .anim-clutter { animation: floatClutter 4.5s ease-in-out infinite; }

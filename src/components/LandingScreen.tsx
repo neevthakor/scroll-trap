@@ -48,7 +48,7 @@ export function LandingScreen({
   return (
     <main className="flex min-h-[100dvh] w-full flex-col justify-between px-4 py-4 sm:px-6 lg:px-10">
       <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             className="pill-3d inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-3 text-sm font-black text-slate-50"
@@ -62,22 +62,24 @@ export function LandingScreen({
           <LiveActivityBar activity={activity} compact onClickDetails={onOpenActivity} />
         </div>
 
-        <nav className="flex items-center gap-1.5" aria-label="Secondary actions">
+        <nav className="flex flex-wrap items-center gap-1.5" aria-label="Secondary actions">
           <button
             type="button"
             aria-label="Progress and achievements"
             onClick={onOpenProgress}
-            className="pill-3d inline-flex h-[42px] w-[42px] items-center justify-center rounded-2xl text-slate-100"
+            className="pill-3d inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-2.5 text-xs font-bold text-slate-100"
           >
-            <Trophy className="h-[18px] w-[18px]" />
+            <Trophy className="h-[17px] w-[17px] text-time shrink-0" />
+            <span className="hidden sm:inline">Progress</span>
           </button>
           <button
             type="button"
             aria-label="Cosmetic shop"
             onClick={onOpenShop}
-            className="pill-3d inline-flex h-[42px] w-[42px] items-center justify-center rounded-2xl text-slate-100"
+            className="pill-3d inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-2.5 text-xs font-bold text-slate-100"
           >
-            <ShoppingBag className="h-[18px] w-[18px]" />
+            <ShoppingBag className="h-[17px] w-[17px] text-emerald-300 shrink-0" />
+            <span className="hidden sm:inline">Shop</span>
           </button>
           <button
             type="button"

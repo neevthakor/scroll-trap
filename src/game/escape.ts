@@ -2,8 +2,18 @@ import { ESCAPE_BALANCE } from '../config/escapeBalance';
 import { pickRandomIndex } from './rng';
 import type { DayBand, FeedRevealData } from './types';
 import { getDayBand } from './selectors';
+import { EXTRA_SCENARIOS } from './customScenario';
 
-export type EscapeScenarioId = 'exam' | 'internship' | 'coding';
+export type EscapeScenarioId =
+  | 'exam'
+  | 'internship'
+  | 'coding'
+  | 'fitness'
+  | 'creative'
+  | 'chores'
+  | 'jobs'
+  | 'reading'
+  | 'custom';
 
 export type MiniChallengeKind = 'priority_sort' | 'focus_sequence' | 'distraction_detective';
 
@@ -121,6 +131,7 @@ export interface EscapeState {
   rngState: number;
   phase: EscapePhase;
   scenarioId: EscapeScenarioId;
+  customScenario: EscapeScenario | null;
   roundIndex: number; // 0..2 (3 challenge+notification cycles -> final choice)
   rounds: {
     challenge: MiniChallenge;
@@ -439,8 +450,20 @@ export const ESCAPE_SCENARIOS: readonly EscapeScenario[] = [
   },
 ];
 
-export function getEscapeScenario(id: EscapeScenarioId): EscapeScenario {
-  return ESCAPE_SCENARIOS.find((s) => s.id === id) ?? ESCAPE_SCENARIOS[0];
+export function getAllEscapeScenarios(): EscapeScenario[] {
+  return [...ESCAPE_SCENARIOS, ...EXTRA_SCENARIOS];
+}
+
+export function getEscapeScenario(
+  id: EscapeScenarioId,
+  customScenario?: EscapeScenario | null
+): EscapeScenario {
+  if (id === 'custom' && customScenario) return customScenario;
+  return (
+    ESCAPE_SCENARIOS.find((s) => s.id === id) ??
+    EXTRA_SCENARIOS.find((s) => s.id === id) ??
+    ESCAPE_SCENARIOS[0]
+  );
 }
 
 export function formatEscapeClock(min: number): string {
@@ -455,9 +478,10 @@ export function formatEscapeClock(min: number): string {
 export function createEscapeState(
   scenarioId: EscapeScenarioId = 'exam',
   seed: number = ESCAPE_BALANCE.DEMO_SEED,
-  demoMode = false
+  demoMode = false,
+  customScenario: EscapeScenario | null = null
 ): EscapeState {
-  const scenario = getEscapeScenario(scenarioId);
+  const scenario = getEscapeScenario(scenarioId, customScenario);
   return {
     runId: `run_${Date.now().toString(36)}_${seed.toString(36)}`,
     demoMode,
@@ -465,6 +489,7 @@ export function createEscapeState(
     rngState: seed | 0,
     phase: 'pick',
     scenarioId,
+    customScenario,
     roundIndex: 0,
     rounds: scenario.challengePool.map((challenge, i) => ({
       challenge,
@@ -499,9 +524,10 @@ export function createEscapeState(
 export function startEscapeRun(
   scenarioId: EscapeScenarioId,
   seed: number = ESCAPE_BALANCE.DEMO_SEED,
-  demoMode = false
+  demoMode = false,
+  customScenario: EscapeScenario | null = null
 ): EscapeState {
-  const scenario = getEscapeScenario(scenarioId);
+  const scenario = getEscapeScenario(scenarioId, customScenario);
   let rng = seed | 0;
 
   // Deterministic seeded shuffle of notification order (except demo keeps canonical order)
@@ -516,7 +542,7 @@ export function startEscapeRun(
   }
 
   return {
-    ...createEscapeState(scenarioId, seed, demoMode),
+    ...createEscapeState(scenarioId, seed, demoMode, customScenario),
     rngState: rng,
     phase: 'challenge',
     rounds: pool.map((challenge, i) => ({
@@ -692,7 +718,7 @@ export function escapeSwipeFeed(state: EscapeState, direction: 'next' | 'prev' =
 export function escapeLeaveFeed(state: EscapeState): EscapeState {
   if (state.phase !== 'feed') return state;
   const lostGameMin = Math.max(0, Math.round(state.gameMinutes - state.feedStartMin));
-  const scenario = getEscapeScenario(state.scenarioId);
+  const scenario = getEscapeScenario(state.scenarioId, state.customScenario);
   const startBand: DayBand = getDayBand(state.feedStartMin);
   const endBand: DayBand = getDayBand(state.gameMinutes);
   const missedDeadlines =

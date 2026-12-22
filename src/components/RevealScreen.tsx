@@ -13,8 +13,8 @@ export function RevealScreen({ reveal, endedByMidnight, onContinue }: RevealScre
   const bandChanged = reveal.startBand !== reveal.endBand;
 
   return (
-    <main className="reveal flex h-[100dvh] w-full flex-col items-center overflow-y-auto py-4 bg-[#070911] px-6 text-center">
-      <div className="my-auto w-full max-w-md space-y-4">
+    <main className="flex min-h-[100dvh] w-full flex-col items-center justify-center bg-[#060c18]/92 px-5 py-8 text-center">
+      <div className="panel-3d w-full max-w-md space-y-5 rounded-3xl p-6">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-400/30 bg-rose-500/10">
           <Clock className="h-6 w-6 text-coral" />
         </div>

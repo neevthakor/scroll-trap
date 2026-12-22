@@ -164,14 +164,14 @@ export function FeedScreen({
         <i><Music/></i><i><Flame fill="white"/></i><i><Sparkles/></i>
       </div>
 
-      {/* Minimal top bar (clear exit cue in Escape mode) */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between p-3">
-        <div className="flex items-center gap-2">
-          <div className="rounded-full bg-black/45 px-3 py-1 text-[11px] font-semibold tracking-wider text-white/90 backdrop-blur-md">
+      {/* Minimal top bar (in flow so it never overlaps on short screens) */}
+      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 px-3 pt-3 pb-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="rounded-full bg-black/50 px-3 py-1 text-[11px] font-bold tracking-wider text-white backdrop-blur-md">
             {simulatedSwipeCostMin ? `FOR YOU · +${simulatedSwipeCostMin}m sim/swipe` : 'FOR YOU'}
           </div>
           {energyBoostGiven > 0 && cardsSwiped < 2 && (
-            <div className="rounded-full bg-emerald-400/90 px-2.5 py-1 text-[10px] font-extrabold text-slate-950 shadow">
+            <div className="rounded-full bg-emerald-400 px-2.5 py-1 text-[10px] font-extrabold text-slate-950 shadow">
               +{energyBoostGiven} energy · +{focusBoostGiven} focus
             </div>
           )}
@@ -180,7 +180,7 @@ export function FeedScreen({
           type="button"
           onClick={onPause}
           aria-label="Pause"
-          className="pointer-events-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-black/35 text-white/85 backdrop-blur-md transition hover:bg-black/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
         >
           <Pause className="h-4 w-4" />
         </button>
@@ -192,7 +192,7 @@ export function FeedScreen({
         onPointerMove={handlePointerMoveCard}
         onPointerUp={handlePointerUpCard}
         onPointerCancel={handlePointerCancelCard}
-        className="relative flex flex-1 touch-none select-none items-center justify-center overflow-hidden px-3 pt-14 pb-24 sm:px-6"
+        className="relative flex min-h-0 flex-1 touch-none select-none items-center justify-center overflow-hidden px-3 py-3 sm:px-6"
       >
         {/* 3D depth ghost cards behind active card */}
         <div aria-hidden="true" className="feed-ghost feed-ghost-2" />
@@ -214,7 +214,7 @@ export function FeedScreen({
               ? { transform: `translateY(${dragOffsetY}px) rotate(${dragOffsetY * 0.03}deg)` }
               : undefined
           }
-          className={`relative flex h-full max-h-[540px] w-full max-w-sm flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br p-6 shadow-2xl ${card.gradient} ${
+          className={`relative z-10 flex h-full max-h-[520px] w-full max-w-sm flex-col justify-between overflow-y-auto rounded-3xl bg-gradient-to-br p-5 shadow-2xl sm:p-6 ${card.gradient} ${
             reducedMotion || dragOffsetY !== 0
               ? ''
               : direction === 'next'
@@ -315,13 +315,13 @@ export function FeedScreen({
         </button>
       </div>
 
-      {/* Always-reachable exit control */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-4 pb-5 pt-6">
+      {/* Always-reachable exit control in normal flex flow (never clipped by transforms) */}
+      <div className="relative z-20 flex shrink-0 flex-col items-center gap-1.5 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-4 pb-4 pt-3">
         {onLeaveNow ? (
           <button
             type="button"
             onClick={onLeaveNow}
-            className="pointer-events-auto min-h-[48px] w-full max-w-[260px] rounded-full border border-emerald-300/70 bg-slate-900/90 px-5 text-sm font-extrabold text-emerald-200 shadow-lg transition hover:bg-emerald-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+            className="min-h-[48px] w-full max-w-[280px] rounded-full border-2 border-emerald-300/80 bg-slate-900/95 px-5 py-2 text-sm font-extrabold text-emerald-200 shadow-lg transition hover:bg-emerald-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
           >
             Leave Feed (Esc)
           </button>
@@ -337,10 +337,10 @@ export function FeedScreen({
             onPointerCancel={() => onHoldPutItDownChange(false)}
             onContextMenu={(e) => e.preventDefault()}
             aria-label="Hold for 1.5 seconds to put the phone down"
-            className={`hold-button pointer-events-auto relative min-h-[48px] w-full max-w-[240px] overflow-hidden rounded-full border text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-300 ${
+            className={`hold-button relative min-h-[48px] w-full max-w-[260px] overflow-hidden rounded-full border px-4 py-2 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-300 ${
               isHoldingPutItDown
                 ? 'border-slate-300/70 bg-slate-800/90 text-slate-100'
-                : 'border-slate-700/80 bg-slate-900/75 text-slate-200 hover:border-slate-500 hover:text-slate-200'
+                : 'border-slate-600/80 bg-slate-900/90 text-slate-100 hover:border-slate-400'
             }`}
           >
             <span
