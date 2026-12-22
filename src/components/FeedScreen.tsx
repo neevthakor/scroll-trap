@@ -153,7 +153,7 @@ export function FeedScreen({
   return (
     <main
       onWheel={handleWheel} data-feed=""
-      className={`relative flex h-[100dvh] w-full flex-col overflow-hidden bg-slate-950 ${
+      className={`relative flex min-h-[100dvh] w-full flex-col overflow-x-clip overflow-y-auto bg-slate-950 ${
         reducedMotion ? '' : 'anim-feed-expand'
       }`}
     >
@@ -192,7 +192,7 @@ export function FeedScreen({
         onPointerMove={handlePointerMoveCard}
         onPointerUp={handlePointerUpCard}
         onPointerCancel={handlePointerCancelCard}
-        className="relative flex min-h-0 flex-1 touch-none select-none items-center justify-center overflow-hidden px-3 py-3 sm:px-6"
+        className="relative flex min-h-0 flex-1 touch-pan-y select-none items-center justify-center px-3 py-3 sm:px-6"
       >
         {/* 3D depth ghost cards behind active card */}
         <div aria-hidden="true" className="feed-ghost feed-ghost-2" />
@@ -214,7 +214,7 @@ export function FeedScreen({
               ? { transform: `translateY(${dragOffsetY}px) rotate(${dragOffsetY * 0.03}deg)` }
               : undefined
           }
-          className={`relative z-10 flex h-full max-h-[520px] w-full max-w-sm flex-col justify-between overflow-y-auto rounded-3xl bg-gradient-to-br p-5 shadow-2xl sm:p-6 ${card.gradient} ${
+          className={`relative z-10 flex w-full max-w-sm flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br p-5 shadow-2xl sm:min-h-[430px] sm:p-6 ${card.gradient} ${
             reducedMotion || dragOffsetY !== 0
               ? ''
               : direction === 'next'

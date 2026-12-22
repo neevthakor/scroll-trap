@@ -112,17 +112,26 @@
   }
 
   html,
-  body,
+  body {
+    min-height: 100%;
+    min-height: 100dvh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow-x: clip;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background-color: #071426;
+    color: #f1f5f9;
+  }
+
   #root {
     min-height: 100%;
     min-height: 100dvh;
     width: 100%;
     margin: 0;
     padding: 0;
-    overflow-x: hidden;
-    background-color: #071426;
-    color: #f1f5f9;
-    overscroll-behavior-y: none;
+    overflow: visible;
   }
 
   button {

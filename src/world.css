@@ -14,7 +14,8 @@
   font-weight: 600;
   background: #061426;
   color: #f8fafc;
-  isolation: isolate;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 .stage {
@@ -24,6 +25,7 @@
   width: 100%;
   display: flex;
   flex-direction: column;
+  overflow: visible;
 }
 
 button:focus-visible,
@@ -179,8 +181,10 @@ dialog::backdrop {
   padding: 20px;
   border: 1px solid rgba(182, 224, 255, 0.28);
   border-top-color: rgba(255, 255, 255, 0.3);
-  max-height: 90dvh;
+  max-height: 88dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   box-shadow:
     0 24px 70px rgba(0, 0, 0, 0.7),
     0 6px 0 rgba(4, 12, 24, 0.92),
@@ -253,8 +257,6 @@ dialog::backdrop {
 /* Feed 3D Stage */
 [data-feed] {
   min-height: 100dvh;
-  max-height: 100dvh;
-  overflow: hidden;
   background:
     radial-gradient(ellipse at 72% 20%, rgba(255, 105, 79, 0.5), transparent 44%),
     radial-gradient(ellipse at 24% 76%, rgba(221, 28, 150, 0.44), transparent 46%),

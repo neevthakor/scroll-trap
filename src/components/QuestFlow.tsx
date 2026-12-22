@@ -112,8 +112,8 @@ export function QuestFlow({
   if (completedSummary) {
     const feedback = getOutcomeFeedback(completedSummary.outcome);
     return (
-      <main className="results subtle-scroll flex h-[100dvh] w-full justify-center overflow-y-auto px-4 py-5">
-        <div className="my-auto w-full max-w-md space-y-4">
+      <main className="results subtle-scroll flex min-h-[100dvh] w-full justify-center px-4 pt-5 pb-10">
+        <div className="w-full max-w-md space-y-4 sm:my-auto">
           <section className="rounded-3xl border border-slate-700/70 bg-[#0e2239eb] p-5 shadow-2xl space-y-4">
             <div className="text-center space-y-1">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-done">
@@ -204,8 +204,8 @@ export function QuestFlow({
   // Check-In View (timer reached zero)
   if (activeQuest && activeQuest.status === 'checkin') {
     return (
-      <main className="results subtle-scroll flex h-[100dvh] w-full justify-center overflow-y-auto px-4 py-5">
-        <div className="my-auto w-full max-w-md">
+      <main className="results subtle-scroll flex min-h-[100dvh] w-full justify-center px-4 pt-5 pb-10">
+        <div className="w-full max-w-md sm:my-auto">
           <section className="rounded-3xl border border-slate-700/70 bg-[#0e2239eb] p-5 shadow-2xl space-y-4">
             <div className="text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-sky-200">
@@ -417,8 +417,8 @@ export function QuestFlow({
   const validation = validateQuestDraft(taskInput, stepInput);
 
   return (
-    <main className="flex min-h-[100dvh] w-full flex-col px-4 py-4">
-      <div className="mx-auto my-auto w-full max-w-md space-y-4">
+    <main className="flex min-h-[100dvh] w-full flex-col px-4 pt-4 pb-10">
+      <div className="mx-auto w-full max-w-md space-y-4 sm:my-auto">
         <header className="flex items-center justify-between gap-2">
           <button
             type="button"

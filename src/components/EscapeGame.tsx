@@ -309,8 +309,8 @@ export function EscapeGame({
     };
 
     return (
-      <main className="flex min-h-[100dvh] w-full flex-col px-4 py-4">
-        <div className="mx-auto my-auto w-full max-w-2xl space-y-4">
+      <main className="flex min-h-[100dvh] w-full flex-col px-4 pt-4 pb-10">
+        <div className="mx-auto w-full max-w-2xl space-y-4 sm:my-auto">
           <header className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -535,8 +535,8 @@ export function EscapeGame({
           : 'border-rose-400/50 bg-rose-500/15 text-rose-200';
 
     return (
-      <main className="flex min-h-[100dvh] w-full flex-col px-4 py-5">
-        <div className="mx-auto my-auto w-full max-w-lg space-y-4">
+      <main className="flex min-h-[100dvh] w-full flex-col px-4 pt-5 pb-10">
+        <div className="mx-auto w-full max-w-lg space-y-4 sm:my-auto">
           <TiltCard intensity={3}>
             <section className="panel-3d rounded-3xl p-5 space-y-4">
               <div className="text-center space-y-1.5">
@@ -638,7 +638,7 @@ export function EscapeGame({
   const remainingMin = Math.round(game.deadlineMin - game.gameMinutes);
 
   return (
-    <main className="flex min-h-[100dvh] w-full flex-col px-3 py-3 sm:px-4">
+    <main className="flex min-h-[100dvh] w-full flex-col px-3 pt-3 pb-10 sm:px-4">
       <header className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2">
           <button
@@ -674,7 +674,7 @@ export function EscapeGame({
         </div>
       </header>
 
-      <div className="mx-auto my-auto flex w-full max-w-xl flex-col gap-3 py-2">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-3 py-2 sm:my-auto">
         {/* Compact Goal & Progress */}
         <section className="panel-3d rounded-2xl p-3.5">
           <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
