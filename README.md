@@ -2,233 +2,180 @@
 
 **Theme:** LARPATHON — *"Turn Your Real Problem Into a Playable Game."*
 
+> **Experience how distraction steals your time—and take one small real-world step to get it back.**
+
 ![Scroll Trap title screen](docs/landing.jpg)
 
 ## My Real Problem
 
-I pick up my phone for "five minutes," lose hours, and end up postponing studying, internship work, coding, exercise, and sleep.
+I pick up my phone for "five minutes," lose hours, and postpone studying, internship work, coding, exercise, and sleep. Holding down a button on an imaginary task in a game does not help someone start their *real* task—so Scroll Trap pairs a short simulated distraction story with a real, timed Focus Quest and honest self-reported reflection.
 
 ---
 
-## Player Guide (Step by Step)
+## The Two-Part Journey
 
-Your goal is to finish **five tasks between 8:00 AM and midnight** (`150` real seconds in a standard run, or `75` real seconds in `?demo=1` mode) while handling phone notifications honestly.
-
-### 1. Plan Your Day (Landing Screen)
-- Open the scenario selector above **Start Your Day** to pick:
-  - **Classic Day** — code, internship work, assignment, exam study, and exercise.
-  - **Exam Eve** — earlier noon deadline to practice under exam pressure.
-  - **Internship Deadline** — earlier crash/fix/demo schedule.
-  - **Weekend Reset** — chores, planning, reading, and stretching.
-- Optionally enter a custom **first task title** (max 24 chars) and **tiny first step** (max 32 chars). Leaving both blank keeps the default task. Changes last for your session only.
-
-### 2. Work at the Desk
-- Click any task card to select it. Switching between two **incomplete** tasks costs **2 seconds of refocusing** (no progress). Selecting after finishing a task is free.
-- **Hold the Work button or `Space`** to progress. Releasing keeps your progress.
-- Top HUD tracks three things:
-  - **Clock** (warm yellow) — always visible on the Desk.
-  - **Focus** (cyan, `0–100`) — work speed is `0.5 + focus / 200`. Slowly recovers while working (`+1.3/s`), drains when ignored notifications buzz (`−2.8/s` per buzzing alert).
-  - **Energy** (green/coral, `0–100`) — drains `0.7/s` while working. Below **25**, work speed is **halved**.
-
-### 3. Read Notifications Before You Dismiss
-- Alerts escalate across the day: **morning** (every `12 s`), **afternoon** (every `7 s`), and **evening/night** (every `4 s`). Up to 3 appear at once; ignored pings buzz after `6 s`.
-- **Two important messages look identical to ordinary alerts:**
-  - **Maya · Team lead** — moves your second task's deadline **2 hours earlier**.
-  - **Prof. Nair · Course portal** — updates the checklist on your third task.
-- **What happens based on your choice:**
-  - **Open (tap) an important alert** → handles it cleanly with zero penalty (and grants **+8%** clarity on the checklist update), pauses the clock while you read, and shows a tempting Feed link right inside—take **"Back to desk"** to stay safe.
-  - **Blindly dismiss it (hold `×`) or wipe it with Phone Away (`4`)** → **−12 focus**, **−15% progress** (or **+4 s** extra work if near 0%), and **−220 points**.
-  - **Hold `×` (or `X`) on an ordinary alert** → dismisses it cleanly for **0 points** and **0 focus**. The hold grows longer as focus drops: **`0.25 s`** at 100 focus → **`1.25 s`** at 0 focus.
-
-### 4. Watch Out for the Honest-Looking Offer & The Feed
-- When your **energy drops below 62** or **focus drops below 58**, ordinary alerts offer **"Quick break? Just 5 min"** with an instant **+14 energy / +10 focus** lift.
-- Tapping a regular alert (or the Feed link inside an important message) expands **The Feed** fullscreen:
-  - Clock, tasks, focus, and energy **disappear completely**.
-  - The day silently accelerates to **4× speed**.
-  - Swipe through endless original cards (including unresolved *"Wait for Part 2"* cliffhangers).
-- **How to escape:** Hold **"Put it down"** (or `Space`) for **1.5 seconds**.
-- **The Reveal:** Audio cuts to silence and shows how much time really vanished, the shifted daylight, crossed-out deadlines, and—if you took the "quick break" offer—the delayed **−30 focus** crash. A short rebound notification follows soon after returning to the Desk.
-
-### 5. Focus Tools (Keys `1`–`4`)
-
-| Key | Tool | Effect | Limit / Tradeoff |
-|---|---|---|---|
-| `1` | **Two-Minute Start** | `+15%` instant progress on the selected task using its first step | Once per task |
-| `2` | **Focus Mode** | Blocks new alerts and buzz drain for `10 s`, **`1.3×`** work speed | `25 s` cooldown |
-| `3` | **Controlled Break** | **`+25` energy**, brief `2.2 s` breathing pause that ends by itself | Costs `30` game min · `20 s` cooldown |
-| `4` | **Phone Away** | Clears all active alerts and gives `20 s` of silence | Once per day · **misses any unread important alert on screen!** |
-
-### 6. Late-Night Choice (10:30 PM) & Results
-- At **10:30 PM**, choose between:
-  - **Put the phone away and sleep** — ends the day immediately with a **+240 pt** rest bonus.
-  - **One more episode** — sends you straight into the Feed at 4× speed with midnight approaching (**−140 pt** penalty).
-- On the **Results** screen:
-  - Compare **"Your day"** against **"Ideal day (bot)"** — a deterministic bot with **perfect discipline** (same seed and tasks, reads every important message, never opens the Feed). It is a game comparison, not a real-world productivity prediction.
-  - Pick your main trigger (**Boredom**, **Stress**, **Hard task**, or **Bedtime**) to generate one matching **"If ___, then I will ___"** plan for tonight. Saved locally in `localStorage`.
-
----
-
-## Scoring & Ranks
-
-No coins, shop, streaks, or daily challenges are in the UI. Score measures task progress, attention discipline, and rest:
-
-| Event | Points |
-|---|---:|
-| Task finished | `+240` |
-| Task finished on or before deadline | `+100` |
-| Important update opened & handled | `+120` |
-| Sleeping at 10:30 PM | `+240` |
-| Dismissing an ordinary alert | `0` |
-| Switching incomplete tasks | `−15` |
-| Entering The Feed | `−80` (+ `−3.5` per game min lost) |
-| Choosing "One more episode" | `−140` |
-| Missing an important update (blind dismiss / Phone Away) | `−220` |
-
-*Total score is clamped to a minimum of `0`.*
-
-| Rank | Requirement |
-|---|---|
-| **Feed Captive** | `< 400` pts |
-| **Recovering Scroller** | `400 – 1099` pts |
-| **Focus Fighter** | `1100+` pts (or `1950+` with missed important updates) |
-| **Attention Master** | `1950+` pts **and** `0` missed important updates (shows confetti unless reduced motion is on) |
-
----
-
-## Controls
-
-| Input | Action |
-|---|---|
-| Click task card | Select task (`2 s` refocus penalty if switching incomplete tasks) |
-| Hold **Work** button or `Space` | Progress the selected task |
-| `1` | Two-Minute Start (`+15%`, once per task) |
-| `2` | Focus Mode (`10 s` calm, `1.3×` speed) |
-| `3` | Controlled Break (`+25` energy, `−30` game min) |
-| `4` | Phone Away (`20 s` silence, once per day) |
-| Hold **×** or `X` | Dismiss top notification (`0.25 s` → `1.25 s` as focus drops) |
-| Tap notification body | Open important message, or enter The Feed on regular alerts |
-| Swipe / Wheel / `↓` `↑` / `J` `K` / **Next** | Move between cards inside The Feed |
-| Hold **Put it down** or `Space` (`1.5 s`) | Escape The Feed and trigger the time reveal |
-| `Escape` | Pause / Resume (works everywhere except landing) |
-| `Enter` | Activates only the natively focused button (never double-fires) |
-
----
-
-## Quick Strategy Tips
-
-- Start with **Two-Minute Start (`1`)** on early-deadline tasks so you beat the noon/afternoon ramp.
-- **Never mash `X` without reading**—check sender names for *Maya · Team lead* and *Prof. Nair · Course portal*.
-- Wait to hit **Phone Away (`4`)** until after you have checked both important updates (or when you can afford the tradeoff).
-- Take a **Controlled Break (`3`)** before energy drops under `25`, instead of accepting a tempting *"Quick break? Just 5 min"* Feed offer.
-- Use **Focus Mode (`2`)** on your longest tasks (`Study for exam`, `Assignment`, `Internship task`).
-
----
-
-## Features & Tech Stack
-
-- Two-world transition with 4× hidden clock distortion and silent time-loss reveal
-- Pure TypeScript reducer (`src/game/reducer.ts`) + centralized balance config (`src/config/balance.ts`)
-- Seeded deterministic PRNG (`Mulberry32`) for reproducible runs and fair `"Ideal day (bot)"` comparison
-- Single `requestAnimationFrame` delta-time loop with tab-hide auto-pause (`visibilitychange`)
-- Procedural Web Audio API synthesizer (swipe pops, buzzes, calm chimes, silent reveal cut, last-20 s faint heartbeat) with mute toggle
-- Reduced motion toggle in Settings and Pause (system `prefers-reduced-motion` always takes precedence)
-- Responsive layout down to `360×640` mobile screens; horizontal scroll for stacked alerts, vertical swipe for Feed cards
-- Offline service worker generated automatically after `npm run build` via `scripts/offline.mjs`
-- **Stack:** React 18, TypeScript, Vite 6, Tailwind CSS 3, Lucide React, Web Audio API, Fontsource (`Lilita One`, `Nunito Variable`), local WebP room art
-
----
-
-## Setup, Build & Verify
-
-```bash
-npm ci                   # Install locked dependencies
-npm run dev              # Start dev server (http://localhost:5173/)
-# Add ?demo=1            # 75 s fixed-seed day for recording demos
-# Add ?seed=12345        # Optional custom deterministic seed
-npm run verify:bots      # Run headless bots + reducer state assertions
-npm run verify:progress  # Run legacy progress module checks
-npm run build            # Type-check (tsc -b), build dist/, and generate offline sw.js
-npm run preview          # Preview production build locally
+```text
+PLAY A SHORT STORY → SEE THE COST OF DISTRACTION → START A REAL FOCUS QUEST → REFLECT HONESTLY → EARN PROGRESS
 ```
 
-### Latest Automated Bot Check (`npm run verify:bots`, headless only)
+### Part 1: Short Distraction Story (~30–45 seconds, simulated)
+- Pick one scenario: **Internship assignment**, **Exam prep**, or **Coding task**.
+- Four relatable notifications arrive—no button holding! Choose:
+  - **Open Feed** — transitions into the fullscreen Feed (clock hidden, simulated time runs **4× faster**, swipeable cards with pop sounds). Hold **Put it down** for `1.5 s` to escape and see the silent time-loss reveal.
+  - **Dismiss** — skip the alert and keep moving your simulated task forward.
+  - **Read Message** (on important updates like a mentor moving standup or a teammate sharing a stack trace) — subtly marked so reading feels fair without removing judgment.
+- If you never open the Feed, you are never forced into it—the story reaches a meaningful ending recognizing your choice.
+- Story ending clearly labels all time losses and deadlines as **simulated**, shows one takeaway, and offers a prominent **`Start a Real Focus Quest`** button.
 
-| Bot | Tasks | Score | Rank | Important | Feed Time Lost | Slept |
-|---|---:|---:|---|---|---:|---|
-| `Ideal day (bot)` | 5/5 | 2180 | Attention Master | 2/2 (0 missed) | 0m | Yes |
-| `Always-dismiss` | 5/5 | 1500 | Focus Fighter | 0/2 (2 missed) | 0m | Yes |
-| `Beginner` | 2/5 | 363 | Feed Captive | 1/1 (0 missed) | 2h 22m | Yes |
-| `Click-everything` | 0/5 | 0 | Feed Captive | 2/2 (0 missed) | 14h 22m | No |
-| `Ideal (demo 75s)` | 3/5 | 1500 | Focus Fighter | 2/2 (0 missed) | 0m | Yes |
+### Part 2: Real Focus Quest (self-reported, no login)
+1. **Setup:** Enter your own task (`max 60 chars`), your smallest first step (`max 90 chars`), and choose **`2`**, **`5`**, **`10`**, or **`15` minutes**.
+2. **Active Session:** A calm, distraction-free screen with a large **timestamp-based countdown**, `"Put your phone away and work on your first step."`, Pause/Resume, End session early (with confirmation), and optional mute toggle. No holding, tapping, or watching the screen required.
+3. **Honest Check-In:** When the timer ends, report `"Did you complete your first step?"` (`Yes, I completed it`, `I made some progress`, or `Not yet`) and optionally `"What distracted you?"` (`Notifications`, `Boredom`, `Stress`, `The task felt too difficult`, `Nothing`).
+4. **Result:** Shows planned vs. actual duration, your self-reported outcome with kind non-judgmental feedback, Focus Coins earned, and your updated **Focus Quest daily streak**.
 
-*(These are automated headless reducer checks, not human playtest results.)*
-
----
-
-## Storage & Offline Notes
-
-- No accounts, servers, ads, tracking, or real notifications.
-- `localStorage` keys used:
-  - `scroll_trap_best_score_v1` — best score
-  - `scroll_trap_muted_v1` — audio mute state
-  - `scroll_trap_motion_v1` — reduced motion preference
-  - `scroll_trap_trigger_v1` — selected tonight trigger on Results
-- Clearing site data resets these preferences. Private browsing may disable persistence safely without crashing.
-- The production build installs a service worker (`sw.js`) on HTTPS or `localhost` so reloads work offline once cached. Close old tabs to activate a new version.
+### Honest Positioning
+- The distraction story is a **simulation**, not a prediction of real-world productivity.
+- Real Focus Quests are **self-reported**: Scroll Trap cannot verify what happened away from the screen.
+- The app makes **no clinical claims** and guarantees no habit outcome.
 
 ---
 
-## Troubleshooting
+## Progression, Rewards, Streaks & Shop
 
-- **Windows Application Control blocks Rollup `.node` binary during `npm run build`:** Already handled in `package.json` via `"overrides": { "rollup": "npm:@rollup/wasm-node@4.71.1" }`. Run `npm ci` if you see a native addon error.
-- **No sound playing:** Browsers block Web Audio until the first click/keypress. Check the sound toggle in the top bar or Pause menu.
-- **Game pauses automatically:** Switching browser tabs triggers `visibilitychange` auto-pause. Press `Escape` or click **Resume**.
-- **Want to reset a run completely:** Pause → **Restart day** (or **Play Again** on Results). Both restore original task deadlines cleanly.
+Inspired by DailyQuest, Scroll Trap uses a single browser-local wallet (`scroll_trap_progress_v1`, schema **version 2**). No real money, ads, subscriptions, or payments exist.
+
+### Focus Quest Reward Policy
+| Event | Focus Coins | Notes |
+|---|---:|---|
+| Finish a timed Focus Quest + honest check-in | `+20` | Awarded even if you answer *"Not yet"* |
+| Report *"I made some progress"* | `+5` bonus | Optional honest self-report bonus |
+| Report *"Yes, I completed it"* | `+10` bonus | Optional honest self-report bonus |
+| End session early | `0` | Recorded honestly without completion reward or streak increment |
+
+Each quest session ID is stored in `awardedQuestIds` and rewarded **at most once** (safe against reloads or duplicate clicks).
+
+### Focus Quest Daily Streak
+- Counts **at most 1** eligible finished timed Focus Quest per local calendar date.
+- Multiple sessions on the same day never inflate the streak.
+- If a date is missed, the next finished quest shows a supportive restart message (*"Welcome back—missed days happen. Today starts a fresh streak."*).
+- Separate from legacy classic simulation streaks preserved during migration.
+
+### Achievements & Cosmetics
+- **Focus Quest achievements:**
+  - *First Focus Quest* (`+30` coins) — finish 1 timed quest and check in honestly.
+  - *Three Focus Days* (`+75` coins) — finish Focus Quests on 3 consecutive local dates.
+  - *Five Honest Check-ins* (`+60` coins) — submit 5 self-reported check-ins.
+- **Cosmetic Shop:** Spend earned Focus Coins on desk colors, desk plant, alert/Feed border colors, room lighting, and floating dust/starlight effects. Cosmetics never affect task functionality or override the real task focus.
+
+---
+
+## Data Storage, Migration & Known Limitations
+
+- **Storage keys (`localStorage`):**
+  - `scroll_trap_progress_v1` (`version: 2`) — Focus Coins, `questStreak`, `questLastDay`, `totalQuests`, `honestCheckIns`, `awardedQuestIds`, recent `questHistory`, `owned`/`equipped` cosmetics, and preserved legacy simulation stats/badges.
+  - `scroll_trap_active_quest_v1` — timestamp-based active/paused Focus Quest so refresh or backgrounding resumes accurately.
+  - `scroll_trap_intro_seen_v1` — remembers skipping/completing the 3-step *How it works* intro.
+  - `scroll_trap_muted_v1` — audio mute toggle.
+  - `scroll_trap_motion_v1` — reduced motion preference.
+- **v1 → v2 Migration:** Existing `version: 1` saves automatically migrate to `version: 2`, preserving `coins`, `owned`, `equipped`, `unlocked` legacy badges, and legacy run counters. The new `questStreak` starts cleanly at `0` so legacy simulation runs do not inflate real-world quest streaks.
+- **Error Handling & Clock Safety:** Missing, corrupted, or blocked `localStorage` falls back safely in memory without crashing. Backwards device clock jumps freeze elapsed delta instead of creating negative time and show a soft warning.
+- **Multi-Tab Note:** A `storage` listener syncs updates across tabs, though running two active countdown tabs simultaneously can race last-write wins on `localStorage`.
+- **Notifications:** The app never requests browser notification permission automatically; the core Focus Quest works with zero permissions.
+- **Legacy Engine Files:** `src/game/reducer.ts`, `src/game/simulation.ts`, and `scripts/verify-bots.ts` remain in the repo as the original simulation engine (using a deterministic rule-based bot) and still pass checks.
+
+---
+
+## AI-Assisted Development vs. In-Game AI
+
+- **In-game AI:** **None.** The story, Feed cards, reward rules, Focus Quest timer, and legacy comparison bot (`src/game/simulation.ts`) are 100% deterministic rule-based code—no LLMs, no external APIs, and no secret keys.
+- **Hackathon rules check:** No external hackathon rules document exists in this repository, so whether an AI mode is required externally could not be confirmed from repo files.
+- **AI-assisted development:** Built with help from AI coding assistants (Antigravity and Codex) for scaffolding, TypeScript/React implementation, procedural Web Audio synthesis, verification scripts, and documentation drafts.
+
+---
+
+## Tech Stack
+
+- React 18, TypeScript (`strict`), Vite 6 (with `@rollup/wasm-node@4.71.1` override for Windows Application Control)
+- Tailwind CSS 3, Lucide React
+- Web Audio API (procedural, zero external audio assets)
+- Self-hosted Fontsource fonts (`Lilita One`, `Nunito Variable`) & local WebP room art (`public/desk.webp`)
+- Postbuild offline service worker (`scripts/offline.mjs` → `dist/sw.js`)
+
+---
+
+## Local Setup, Build & Verification
+
+```bash
+npm ci                     # Install locked dependencies
+npm run dev                # Start local dev server (http://localhost:5173/)
+npm run verify:story-quest # Test Story choices, 4x Feed reveal, Quest validation & timestamp timer
+npm run verify:progress    # Test v1->v2 migration, quest rewards, idempotency, streaks & storage safety
+npm run verify:bots        # Legacy deterministic simulation bot & reducer assertions
+npm run build              # Type-check (tsc -b), build dist/, and generate offline sw.js
+npm run preview            # Preview production build locally
+```
 
 ---
 
 ## Deploying to Vercel
 
-1. Push this repository to GitHub.
-2. In Vercel, click **Add New → Project** and import `neevthakor/scroll-trap`.
-3. Vercel detects **Vite** automatically (`Build Command: npm run build`, `Output Directory: dist`).
-4. Click **Deploy**.
-5. Optional CLI deploy:
-   ```bash
-   npx vercel --prod
-   ```
+No environment variables or backend changes are required.
 
-### Pre-Submission Devpost Checklist
-
-- [ ] Replace live URL, GitHub URL, and demo video placeholders in `DEVPOST.md`.
-- [ ] Record the 75 s demo video using `?demo=1` (script below).
-- [ ] Play through manually on desktop and a `360×640` mobile viewport (verify touch swipe, audio, important messages, tempting offer, and Results trigger picker).
-- [ ] Refresh screenshots in `docs/` (`desk.jpg`, `feed.jpg`, `reveal.jpg`, `results.jpg`) to match the streamlined UI without coins/shop/streaks.
+1. Push your chosen commit to GitHub.
+2. In Vercel, click **Add New → Project** and import the repository.
+3. Framework Preset: **Vite** (`Build Command: npm run build`, `Output Directory: dist`).
+4. Click **Deploy** (or run `npx vercel --prod`).
+5. Ensure the host serves `dist/` over HTTPS at the origin root so `sw.js` registers cleanly.
 
 ---
 
-## Demo Video Script (`75 s` — open with `?demo=1`)
+## Hackathon Submission Materials
 
+### Devpost "About the project" (ready to paste)
+> **Scroll Trap: Escape the Feed** turns my real struggle with doomscrolling into a two-part browser experience: first a short, 30–45 second simulated story where opening a tempting notification hides the clock and accelerates time 4×, then a calm, self-reported **Real Focus Quest** (2, 5, 10, or 15 minutes) where players pick their own task, write one tiny first step, put their phone away, and check in honestly afterward. A versioned DailyQuest-inspired progression system rewards honest check-ins with Focus Coins for cozy room cosmetics and tracks a daily Focus Quest streak—with zero logins, no ads, no fake AI, and clear honesty about what is simulated versus self-reported.
+
+### 60–90 Second Demo Script
 | Time | Shot |
 |---|---|
-| 0–8 s | "I only meant to check my phone for five minutes." Tap the notification. |
-| 8–22 s | Swipe the Feed, then show the silent time reveal. |
-| 22–45 s | Desk: hold to work, Two-Minute Start (`1`), read an important update, hold `×` to dismiss. |
-| 45–60 s | Focus Mode (`2`), Phone Away (`4`), finish a task. |
-| 60–75 s | Results: **"Your day"** vs **"Ideal day (bot)"**, takeaway, and tonight's If/Then plan. |
+| 0–10 s | Landing screen: show `Play the Story` and `Start a Focus Quest`, compact Progress/Shop/Help/Settings bar. Click `Play the Story` and show the 3-step `How it works` intro. |
+| 10–30 s | Story (`Internship assignment`): show clock + deadline, dismiss a video clip, read Maya’s important message, then tap `Open Feed` on a distracting alert. |
+| 30–45 s | Swipe colorful Feed cards (show clock disappeared), hold `Put it down` for `1.5 s`, let the silent time-loss reveal land. |
+| 45–55 s | Story ending: show simulated time lost and deadline outcome, then click `Start a Real Focus Quest`. |
+| 55–75 s | Enter a real task + tiny first step, pick `2m`, show the calm active countdown screen, pause/resume, then show the Honest Check-In screen and Result receipt. |
+| 75–90 s | Open Progress/Achievements (`First Focus Quest`, Focus Quest Streak) and the cosmetic Shop to close. |
+
+### Recommended Screenshots
+1. Landing screen (desktop + `360×640` mobile)
+2. Short Story notification choice card (showing `Read Message` / `Dismiss` / `Open Feed`)
+3. Fullscreen Feed card + silent Reveal screen
+4. Real Focus Quest setup & calm active countdown
+5. Honest Check-In & Quest Result receipt
+6. Progress / Achievements & Cosmetic Shop dialogs
+
+*(Existing images in `docs/` were captured before this redesign and should be refreshed before final submission.)*
+
+### Pre-Submission Test Checklist
+- [ ] Desktop & `360×640` mobile layout: zero clipped buttons or accidental overflow.
+- [ ] Story path opening the Feed (check clock hidden, 4× timer, Reveal, ending).
+- [ ] Story path avoiding the Feed completely (never forced into Feed, positive ending).
+- [ ] Focus Quest validation (empty/whitespace rejected, valid task starts `2m` timer).
+- [ ] Pause, resume, reload mid-session, and tab backgrounding during countdown.
+- [ ] End session early confirmation and separate non-rewarded honest outcome.
+- [ ] Check-in with *"Not yet"* still awards `+20` participation coins; reloading never double-awards.
+- [ ] Reduced motion toggle & keyboard Tab/Enter navigation.
+- [ ] Refresh `docs/` screenshots and replace Devpost URL/video placeholders.
 
 ---
 
-## Screenshots
+## Future Ideas (Not Yet Implemented)
 
-[The Desk](docs/desk.jpg) · [The Feed](docs/feed.jpg) · [Time reveal](docs/reveal.jpg) · [Results](docs/results.jpg)
-
-*(Note: existing screenshots in `docs/` reflect the earlier UI layout captured prior to removing coins/shop/streaks and adding the trigger selector.)*
+- Optional user-triggered browser notifications when a Focus Quest timer ends.
+- Shareable summary card export (PNG) for completed Focus Quest streaks.
+- Custom multi-step quest breakdown and optional history export (JSON/CSV).
+- Real human playtesting across students to refine default story pacing and copy.
 
 ---
 
-## Artwork, Credits & AI Disclosure
+## Credits & Artwork
 
-Notifications, Feed cards, simulation, and procedural Web Audio effects are original to Scroll Trap. The [room artwork](public/desk.webp) was generated for this game (see [art prompt](docs/art.md)). Lilita One and Nunito are self-hosted via Fontsource under the SIL Open Font License (see [notices](public/licenses.txt)).
-
-This project was built with AI coding assistant help (Antigravity and Codex) for scaffolding, TypeScript/React implementation, procedural Web Audio synthesis, bot verification scripts, and documentation drafts.
+All copy, story scenarios, Feed cards, progression logic, and procedural Web Audio effects are original to Scroll Trap. Room artwork (`public/desk.webp`) was generated for this project (see `docs/art.md`). Fonts (`Lilita One`, `Nunito Variable`) are distributed via Fontsource under the SIL Open Font License (see `public/licenses.txt`).

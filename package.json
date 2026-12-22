@@ -9,6 +9,7 @@
     "postbuild": "node scripts/offline.mjs",
     "preview": "vite preview",
     "verify:progress": "tsx scripts/verify-progress.ts",
+    "verify:story-quest": "tsx scripts/verify-story-quest.ts",
     "verify:bots": "tsx scripts/verify-bots.ts"
   },
   "dependencies": {

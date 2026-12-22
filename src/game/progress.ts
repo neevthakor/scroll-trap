@@ -1,15 +1,50 @@
-import { achievements, challenges, defaults, items, rewards, type Slot } from '../config/rewards';
+import {
+  achievements,
+  allAchievementIds,
+  challenges,
+  defaults,
+  items,
+  questAchievements,
+  rewards,
+  type Slot,
+} from '../config/rewards';
+import type { QuestDistraction, QuestOutcome } from './quest';
 import type { GameState } from './types';
 
 export const key = 'scroll_trap_progress_v1';
+export const INTRO_SEEN_KEY = 'scroll_trap_intro_seen_v1';
+
+export interface QuestHistoryEntry {
+  id: string;
+  task: string;
+  firstStep: string;
+  plannedMin: number;
+  actualMs: number;
+  outcome: QuestOutcome;
+  distraction: QuestDistraction | null;
+  coinsAwarded: number;
+  localDay: number;
+}
+
 export interface Progress {
-  version: 1;
+  version: 2;
   coins: number;
+
+  // Legacy simulation fields preserved cleanly from v1 saves (separate from Focus Quest streak!)
   streak: number;
   lastDay: number | null;
   paidRuns: number;
   challenged: boolean;
   runs: number;
+
+  // Real Focus Quest progression
+  questStreak: number;
+  questLastDay: number | null;
+  totalQuests: number;
+  honestCheckIns: number;
+  awardedQuestIds: string[];
+  questHistory: QuestHistoryEntry[];
+
   unlocked: string[];
   owned: string[];
   equipped: Record<Slot, string>;
@@ -17,13 +52,27 @@ export interface Progress {
 
 export function initialProgress(): Progress {
   return {
-    version: 1, coins: 0, streak: 0, lastDay: null, paidRuns: 0, challenged: false, runs: 0,
-    unlocked: [], owned: Object.values(defaults), equipped: { ...defaults },
+    version: 2,
+    coins: 0,
+    streak: 0,
+    lastDay: null,
+    paidRuns: 0,
+    challenged: false,
+    runs: 0,
+    questStreak: 0,
+    questLastDay: null,
+    totalQuests: 0,
+    honestCheckIns: 0,
+    awardedQuestIds: [],
+    questHistory: [],
+    unlocked: [],
+    owned: Object.values(defaults),
+    equipped: { ...defaults },
   };
 }
 
 // Count local calendar dates, independent of how many hours a DST day contains.
-export function localDay(date = new Date()) {
+export function localDay(date = new Date()): number {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
 }
 
@@ -31,34 +80,126 @@ export function challenge(day: number) {
   return challenges[((day % challenges.length) + challenges.length) % challenges.length];
 }
 
-export function currentStreak(p: Progress, today: number) {
+export function currentStreak(p: Pick<Progress, 'lastDay' | 'streak'>, today: number): number {
   return p.lastDay !== null && (p.lastDay === today || p.lastDay === today - 1) ? p.streak : 0;
 }
 
-function valid(value: unknown): value is Progress {
-  if (!value || typeof value !== 'object') return false;
-  const p = value as Progress;
-  return p.version === 1 && [p.coins, p.streak, p.paidRuns, p.runs].every(n => Number.isSafeInteger(n) && n >= 0 && n < 1e12)
-    && typeof p.challenged === 'boolean' && p.paidRuns <= rewards.paidRuns && p.runs >= p.streak
-    && (p.lastDay === null ? !p.streak && !p.challenged && !p.paidRuns :
-      Number.isInteger(p.lastDay) && Math.abs(p.lastDay) <= 1e8 && p.streak > 0 && p.paidRuns > 0)
-    && Array.isArray(p.unlocked) && p.unlocked.every(id => achievements.some(a => a.id === id))
-    && new Set(p.unlocked).size === p.unlocked.length
-    && Array.isArray(p.owned) && p.owned.every(id => items.some(i => i.id === id))
-    && new Set(p.owned).size === p.owned.length && Object.values(defaults).every(id => p.owned.includes(id))
-    && !!p.equipped && (Object.keys(defaults) as Slot[]).every(slot =>
-      items.some(i => i.slot === slot && i.id === p.equipped[slot] && p.owned.includes(i.id)));
+export function currentQuestStreak(p: Pick<Progress, 'questLastDay' | 'questStreak'>, today: number): number {
+  return p.questLastDay !== null && (p.questLastDay === today || p.questLastDay === today - 1)
+    ? p.questStreak
+    : 0;
 }
 
-export function loadProgress(get = () => localStorage.getItem(key)): Progress {
+function validCommon(p: Record<string, unknown>): boolean {
+  const nums = [p.coins, p.streak, p.paidRuns, p.runs];
+  if (!nums.every((n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n < 1e12)) {
+    return false;
+  }
+  if (typeof p.challenged !== 'boolean') return false;
+  if ((p.paidRuns as number) > rewards.paidRuns) return false;
+  if ((p.runs as number) < (p.streak as number)) return false;
+
+  const validDay =
+    p.lastDay === null
+      ? !(p.streak as number) && !p.challenged && !(p.paidRuns as number)
+      : typeof p.lastDay === 'number' &&
+        Number.isInteger(p.lastDay) &&
+        Math.abs(p.lastDay) <= 1e8 &&
+        (p.streak as number) > 0 &&
+        (p.paidRuns as number) > 0;
+  if (!validDay) return false;
+
+  if (!Array.isArray(p.unlocked) || !p.unlocked.every((id) => typeof id === 'string' && allAchievementIds.has(id))) {
+    return false;
+  }
+  if (new Set(p.unlocked).size !== p.unlocked.length) return false;
+
+  if (!Array.isArray(p.owned) || !p.owned.every((id) => typeof id === 'string' && items.some((i) => i.id === id))) {
+    return false;
+  }
+  if (new Set(p.owned).size !== p.owned.length) return false;
+  if (!Object.values(defaults).every((id) => (p.owned as string[]).includes(id))) return false;
+
+  const equipped = p.equipped as Record<string, unknown> | null;
+  if (!equipped || typeof equipped !== 'object') return false;
+  return (Object.keys(defaults) as Slot[]).every((slot) =>
+    items.some(
+      (i) =>
+        i.slot === slot &&
+        i.id === equipped[slot] &&
+        (p.owned as string[]).includes(i.id)
+    )
+  );
+}
+
+function validV2(value: unknown): value is Progress {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Record<string, unknown>;
+  if (p.version !== 2 || !validCommon(p)) return false;
+  if (
+    ![p.questStreak, p.totalQuests, p.honestCheckIns].every(
+      (n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n < 1e9
+    )
+  ) {
+    return false;
+  }
+  const qDayValid =
+    p.questLastDay === null
+      ? (p.questStreak as number) === 0
+      : typeof p.questLastDay === 'number' &&
+        Number.isInteger(p.questLastDay) &&
+        Math.abs(p.questLastDay) <= 1e8 &&
+        (p.questStreak as number) > 0;
+  if (!qDayValid) return false;
+  if (!Array.isArray(p.awardedQuestIds) || !p.awardedQuestIds.every((id) => typeof id === 'string')) {
+    return false;
+  }
+  if (!Array.isArray(p.questHistory)) return false;
+  if (!p.questHistory.every((entry) => entry && typeof entry === 'object' && typeof (entry as QuestHistoryEntry).id === 'string')) {
+    return false;
+  }
+  return true;
+}
+
+function migrateV1(value: unknown): Progress | null {
+  if (!value || typeof value !== 'object') return null;
+  const p = value as Record<string, unknown>;
+  if (p.version !== 1 || !validCommon(p)) return null;
+  // Preserve coins, owned/equipped cosmetics, legacy unlocked badges, and legacy run stats.
+  // Focus Quest streak starts cleanly at 0 (never inflated by legacy simulation runs).
+  return {
+    version: 2,
+    coins: p.coins as number,
+    streak: p.streak as number,
+    lastDay: p.lastDay as number | null,
+    paidRuns: p.paidRuns as number,
+    challenged: p.challenged as boolean,
+    runs: p.runs as number,
+    questStreak: 0,
+    questLastDay: null,
+    totalQuests: 0,
+    honestCheckIns: 0,
+    awardedQuestIds: [],
+    questHistory: [],
+    unlocked: [...(p.unlocked as string[])],
+    owned: [...(p.owned as string[])],
+    equipped: { ...(p.equipped as Record<Slot, string>) },
+  };
+}
+
+export function loadProgress(get: () => string | null = () => localStorage.getItem(key)): Progress {
   try {
     const value: unknown = JSON.parse(get() ?? 'null');
-    if (valid(value)) return value;
-  } catch { /* Private mode or malformed JSON. */ }
+    if (validV2(value)) return value;
+    const migrated = migrateV1(value);
+    if (migrated) return migrated;
+  } catch {
+    // Private mode or malformed JSON falls back safely.
+  }
   return initialProgress();
 }
 
-export function saveProgress(p: Progress) {
+export function saveProgress(p: Progress): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(p));
     return true;
@@ -67,8 +208,27 @@ export function saveProgress(p: Progress) {
   }
 }
 
+export function loadIntroSeen(): boolean {
+  try {
+    return localStorage.getItem(INTRO_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveIntroSeen(): void {
+  try {
+    localStorage.setItem(INTRO_SEEN_KEY, '1');
+  } catch {
+    // Ignore storage limits
+  }
+}
+
 export type Receipt = { lines: { name: string; coins: number }[]; reset: boolean; capped: boolean };
 
+/**
+ * Legacy classic simulation reward handler (kept compatible with existing verify-progress checks).
+ */
 export function finish(p: Progress, state: GameState, run: number, day: number) {
   if (!state.dayFinished || state.screen !== 'results' || run !== p.runs + 1) return null;
   const same = day === p.lastDay;
@@ -79,7 +239,7 @@ export function finish(p: Progress, state: GameState, run: number, day: number) 
   const unlocked = [...p.unlocked];
   if (!capped) {
     lines.push({ name: 'Day complete', coins: rewards.day });
-    const done = state.tasks.filter(t => t.completed).length;
+    const done = state.tasks.filter((t) => t.completed).length;
     if (done) lines.push({ name: 'Tasks × ' + done, coins: rewards.task * done });
   }
   let challenged = same && p.challenged;
@@ -94,20 +254,163 @@ export function finish(p: Progress, state: GameState, run: number, day: number) 
     }
   }
   const next: Progress = {
-    ...p, runs: run, streak, lastDay: day, paidRuns: Math.min(rewards.paidRuns, paid + 1), challenged,
-    unlocked, coins: p.coins + lines.reduce((sum, line) => sum + line.coins, 0),
+    ...p,
+    runs: run,
+    streak,
+    lastDay: day,
+    paidRuns: Math.min(rewards.paidRuns, paid + 1),
+    challenged,
+    unlocked,
+    coins: p.coins + lines.reduce((sum, line) => sum + line.coins, 0),
   };
   return { next, receipt: { lines, reset: p.lastDay !== null && !same && streak === 1, capped } };
 }
 
+export interface QuestRewardReceipt {
+  alreadyAwarded: boolean;
+  totalCoins: number;
+  lines: { name: string; coins: number }[];
+  streakIncremented: boolean;
+  streakReset: boolean;
+  newQuestStreak: number;
+}
+
+/**
+ * DailyQuest-inspired idempotent Focus Quest settlement.
+ * Awards each quest session ID at most ONCE, never requires claiming "completed"
+ * to earn the participation reward, and counts at most 1 streak day per local calendar date.
+ */
+export function finishQuest(
+  p: Progress,
+  input: {
+    id: string;
+    task: string;
+    firstStep: string;
+    plannedMin: number;
+    actualMs: number;
+    outcome: QuestOutcome;
+    distraction: QuestDistraction | null;
+  },
+  day: number
+): { next: Progress; receipt: QuestRewardReceipt } {
+  if (p.awardedQuestIds.includes(input.id)) {
+    return {
+      next: p,
+      receipt: {
+        alreadyAwarded: true,
+        totalCoins: 0,
+        lines: [],
+        streakIncremented: false,
+        streakReset: false,
+        newQuestStreak: currentQuestStreak(p, day),
+      },
+    };
+  }
+
+  // Ending early is recorded honestly without completion bonus or streak increment.
+  if (input.outcome === 'early_exit') {
+    const entry: QuestHistoryEntry = {
+      id: input.id,
+      task: input.task,
+      firstStep: input.firstStep,
+      plannedMin: input.plannedMin,
+      actualMs: input.actualMs,
+      outcome: 'early_exit',
+      distraction: input.distraction,
+      coinsAwarded: 0,
+      localDay: day,
+    };
+    const next: Progress = {
+      ...p,
+      awardedQuestIds: [...p.awardedQuestIds, input.id].slice(-200),
+      questHistory: [entry, ...p.questHistory].slice(0, 20),
+    };
+    return {
+      next,
+      receipt: {
+        alreadyAwarded: false,
+        totalCoins: 0,
+        lines: [],
+        streakIncremented: false,
+        streakReset: false,
+        newQuestStreak: currentQuestStreak(p, day),
+      },
+    };
+  }
+
+  const lines: { name: string; coins: number }[] = [
+    { name: 'Focus Quest finished', coins: rewards.questSession },
+  ];
+  if (input.outcome === 'progress') {
+    lines.push({ name: 'Honest progress bonus', coins: rewards.questProgressBonus });
+  } else if (input.outcome === 'completed') {
+    lines.push({ name: 'First step completed bonus', coins: rewards.questCompletedBonus });
+  }
+
+  // Streak increments at most once per local calendar date
+  const sameDay = p.questLastDay === day;
+  const activeBefore = currentQuestStreak(p, day);
+  const newQuestStreak = sameDay ? activeBefore : activeBefore + 1;
+  const streakReset = p.questLastDay !== null && !sameDay && newQuestStreak === 1;
+  const totalQuests = p.totalQuests + 1;
+  const honestCheckIns = p.honestCheckIns + 1;
+
+  const unlocked = [...p.unlocked];
+  for (const a of questAchievements) {
+    if (!unlocked.includes(a.id) && a.met({ totalQuests, honestCheckIns, questStreak: newQuestStreak })) {
+      lines.push({ name: `Achievement: ${a.name}`, coins: a.coins });
+      unlocked.push(a.id);
+    }
+  }
+
+  const totalCoins = lines.reduce((sum, l) => sum + l.coins, 0);
+  const entry: QuestHistoryEntry = {
+    id: input.id,
+    task: input.task,
+    firstStep: input.firstStep,
+    plannedMin: input.plannedMin,
+    actualMs: input.actualMs,
+    outcome: input.outcome,
+    distraction: input.distraction,
+    coinsAwarded: totalCoins,
+    localDay: day,
+  };
+
+  const next: Progress = {
+    ...p,
+    coins: p.coins + totalCoins,
+    questStreak: newQuestStreak,
+    questLastDay: day,
+    totalQuests,
+    honestCheckIns,
+    unlocked,
+    awardedQuestIds: [...p.awardedQuestIds, input.id].slice(-200),
+    questHistory: [entry, ...p.questHistory].slice(0, 20),
+  };
+
+  return {
+    next,
+    receipt: {
+      alreadyAwarded: false,
+      totalCoins,
+      lines,
+      streakIncremented: !sameDay,
+      streakReset,
+      newQuestStreak,
+    },
+  };
+}
+
 export function equip(p: Progress, id: string): Progress {
-  const item = items.find(i => i.id === id);
+  const item = items.find((i) => i.id === id);
   if (!item || p.equipped[item.slot] === id) return p;
   const owned = p.owned.includes(id);
   const cost = owned ? 0 : item.cost;
   if (cost > p.coins) return p;
   return {
-    ...p, coins: p.coins - cost, owned: owned ? p.owned : [...p.owned, id],
+    ...p,
+    coins: p.coins - cost,
+    owned: owned ? p.owned : [...p.owned, id],
     equipped: { ...p.equipped, [item.slot]: id },
   };
 }

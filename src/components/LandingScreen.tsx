@@ -1,64 +1,121 @@
-import { CircleHelp, Clock, Play, Settings, Trophy, X } from 'lucide-react';
+import { CircleHelp, Play, Settings, ShoppingBag, Target, Trophy, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { SoundToggle } from './SoundToggle';
 import { Dialog } from './Dialog';
+import { Coin } from './Progress';
 
 interface LandingScreenProps {
-  bestScore: number;
+  coins: number;
+  questStreak: number;
   muted: boolean;
-  demoMode: boolean;
-  onStart: () => void;
+  hasActiveQuest: boolean;
+  onPlayStory: () => void;
+  onStartQuest: () => void;
+  onOpenProgress: () => void;
+  onOpenShop: () => void;
   onOpenHowToPlay: () => void;
   onToggleMute: () => void;
   settings: ReactNode;
-  scenario?: ReactNode;
 }
 
 export function LandingScreen({
-  bestScore,
+  coins,
+  questStreak,
   muted,
-  demoMode,
-  onStart,
+  hasActiveQuest,
+  onPlayStory,
+  onStartQuest,
+  onOpenProgress,
+  onOpenShop,
   onOpenHowToPlay,
   onToggleMute,
   settings,
-  scenario,
 }: LandingScreenProps) {
-  const [open, setOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   return (
     <main className="home">
       <header className="bar">
         <div className="flex items-center gap-2">
-          <span className="stat" aria-label={demoMode ? 'Demo mode 75 seconds' : 'One day 8 AM to midnight'}>
-            <Clock size={18} className="text-time" />
-            <span className="extended">{demoMode ? 'Demo · 75s' : '8 AM – 12 AM'}</span>
-          </span>
+          <button
+            type="button"
+            className="stat"
+            onClick={onOpenProgress}
+            aria-label={`Progress: ${coins} Focus Coins, ${questStreak} day Focus Quest streak`}
+          >
+            <Coin />
+            <span>{coins}</span>
+          </button>
         </div>
-        <div className="menu">
+
+        <nav className="menu" aria-label="Secondary actions">
+          <button type="button" aria-label="Progress and achievements" onClick={onOpenProgress}>
+            <Trophy />
+          </button>
+          <button type="button" aria-label="Cosmetic shop" onClick={onOpenShop}>
+            <ShoppingBag />
+          </button>
+          <button type="button" aria-label="How to Play" onClick={onOpenHowToPlay}>
+            <CircleHelp />
+          </button>
           <SoundToggle muted={muted} onToggle={onToggleMute} compact />
-          <button aria-label="Settings" onClick={() => setOpen(true)}><Settings /></button>
-        </div>
+          <button type="button" aria-label="Settings" onClick={() => setSettingsOpen(true)}>
+            <Settings />
+          </button>
+        </nav>
       </header>
+
       <section className="hero">
         <div className="wordmark">
-          <h1>Scroll <span>Trap</span></h1>
-          <svg viewBox="0 0 50 55" aria-hidden="true"><path d="M5 26L9 6M20 31L36 13M28 46L45 42" stroke="#ffce68" strokeLinecap="round" strokeWidth="8"/></svg>
+          <h1>
+            Scroll <span>Trap</span>
+          </h1>
+          <svg viewBox="0 0 50 55" aria-hidden="true">
+            <path d="M5 26L9 6M20 31L36 13M28 46L45 42" stroke="#ffce68" strokeLinecap="round" strokeWidth="8" />
+          </svg>
           <p>Escape the Feed</p>
         </div>
-        <p className="pitch">You picked up your phone for five minutes.<br/>Can you save the rest of your day?</p>
+
+        <p className="pitch">
+          Play a short distraction challenge, then complete a real focus quest.
+        </p>
+
         <div className="launch">
-          {scenario}
-          <button className="primary" onClick={onStart}><Play fill="currentColor" size={23}/>Start Your Day</button>
-          <button className="help" onClick={onOpenHowToPlay}><CircleHelp size={18}/>How to Play</button>
+          <button type="button" className="primary" onClick={onPlayStory}>
+            <Play fill="currentColor" size={22} />
+            <span>Play the Story</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onStartQuest}
+            className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl border border-slate-400/50 bg-[#0d2239e8] px-4 text-base font-extrabold text-slate-50 shadow-md transition hover:border-emerald-300 hover:bg-[#173957] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+          >
+            <Target size={19} className="text-done" />
+            <span>{hasActiveQuest ? 'Resume Focus Quest' : 'Start a Focus Quest'}</span>
+          </button>
         </div>
       </section>
+
       <footer>
-        <span className="best"><Trophy size={17}/>Best score <b>{bestScore}</b></span>
+        <span className="best text-xs text-slate-300">
+          {questStreak > 0
+            ? `Focus Quest streak: ${questStreak} ${questStreak === 1 ? 'day' : 'days'}`
+            : 'Simulated story · Self-reported real quests'}
+        </span>
       </footer>
-      {open && <Dialog title="Settings" onClose={() => setOpen(false)}>
-        <header><h2>Settings</h2><button aria-label="Close settings" onClick={() => setOpen(false)}><X/></button></header>
-        {settings}
-      </Dialog>}
+
+      {settingsOpen && (
+        <Dialog title="Settings" onClose={() => setSettingsOpen(false)}>
+          <header>
+            <h2>Settings</h2>
+            <button type="button" aria-label="Close settings" onClick={() => setSettingsOpen(false)}>
+              <X />
+            </button>
+          </header>
+          {settings}
+        </Dialog>
+      )}
     </main>
   );
 }
