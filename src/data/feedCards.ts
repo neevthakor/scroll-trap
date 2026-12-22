@@ -1,0 +1,176 @@
+export interface FeedCard {
+  id: string;
+  tag: string;
+  handle: string;
+  headline: string;
+  subline: string;
+  likes: string;
+  comments: string;
+  gradient: string;
+  accent: string;
+  badgeText?: string;
+  isCliffhanger?: boolean;
+  icon: 'flame' | 'sparkles' | 'message' | 'clock' | 'tv' | 'trophy' | 'music' | 'coffee' | 'zap' | 'help';
+}
+
+export const FEED_CARDS: readonly FeedCard[] = [
+  {
+    id: 'c1',
+    tag: 'TRENDING',
+    handle: '@late.night.clips',
+    headline: 'I tried quitting my phone for 30 days. Day 12 broke me.',
+    subline: 'Everything changed after I opened one message — wait for part 2.',
+    likes: '284K',
+    comments: '14.2K',
+    gradient: 'from-rose-500 via-pink-500 to-amber-400',
+    accent: 'text-amber-100',
+    badgeText: 'WAIT FOR PART 2',
+    isCliffhanger: true,
+    icon: 'flame',
+  },
+  {
+    id: 'c2',
+    tag: 'HOT TAKE',
+    handle: '@dev.rants',
+    headline: 'Unpopular opinion: half of your bugs vanish after walking away.',
+    subline: 'Read the replies. People are losing it over comment #4.',
+    likes: '92.4K',
+    comments: '6,810',
+    gradient: 'from-cyan-500 via-blue-600 to-indigo-700',
+    accent: 'text-cyan-100',
+    icon: 'message',
+  },
+  {
+    id: 'c3',
+    tag: 'SATISFYING',
+    handle: '@oddly.loops',
+    headline: 'Watch this domino wave line up on the final millisecond',
+    subline: 'Looping endlessly… okay watch one more time.',
+    likes: '1.1M',
+    comments: '19.5K',
+    gradient: 'from-emerald-400 via-teal-500 to-cyan-600',
+    accent: 'text-emerald-50',
+    badgeText: 'AUTOPLAY',
+    icon: 'sparkles',
+  },
+  {
+    id: 'c4',
+    tag: 'PART 1 OF 4',
+    handle: '@dorm.kitchen',
+    headline: 'Making a 3-ingredient midnight snack that tastes illegal',
+    subline: 'First you toast it, then the secret sauce — part 2 pinned soon!',
+    likes: '431K',
+    comments: '8,302',
+    gradient: 'from-amber-400 via-orange-500 to-rose-500',
+    accent: 'text-amber-50',
+    badgeText: 'WAIT FOR PART 2',
+    isCliffhanger: true,
+    icon: 'coffee',
+  },
+  {
+    id: 'c5',
+    tag: 'DRAMA',
+    handle: '@groupchat.chaos',
+    headline: 'Someone just replied “we need to talk” in a 19-person chat',
+    subline: '47 unread messages. Nobody agrees who is right.',
+    likes: '618K',
+    comments: '41.9K',
+    gradient: 'from-fuchsia-500 via-purple-600 to-indigo-700',
+    accent: 'text-fuchsia-100',
+    icon: 'zap',
+  },
+  {
+    id: 'c6',
+    tag: 'HACK',
+    handle: '@fake.guru',
+    headline: 'The 2-second habit that top students hide from everyone',
+    subline: 'I was about to explain it right here — tap next for part 2.',
+    likes: '509K',
+    comments: '12.1K',
+    gradient: 'from-violet-500 via-purple-500 to-pink-500',
+    accent: 'text-violet-50',
+    badgeText: 'WAIT FOR PART 2',
+    isCliffhanger: true,
+    icon: 'help',
+  },
+  {
+    id: 'c7',
+    tag: 'CLIP',
+    handle: '@couch.arcade',
+    headline: 'Last-second clutch with literally 1 HP remaining',
+    subline: 'Sound off? Wait till the final reaction.',
+    likes: '887K',
+    comments: '22.4K',
+    gradient: 'from-sky-400 via-indigo-500 to-purple-600',
+    accent: 'text-sky-50',
+    icon: 'trophy',
+  },
+  {
+    id: 'c8',
+    tag: 'AUDIO',
+    handle: '@midnight.synth',
+    headline: 'Why does this 7-second chord progression feel like nostalgia?',
+    subline: 'Replay count: 14. Your headphones asked for one more.',
+    likes: '342K',
+    comments: '5,914',
+    gradient: 'from-indigo-500 via-blue-500 to-teal-400',
+    accent: 'text-indigo-50',
+    icon: 'music',
+  },
+  {
+    id: 'c9',
+    tag: 'FLASH SALE',
+    handle: '@drop.alerts',
+    headline: 'Desk setup glow-up lamps — 62% off for the next 8 min',
+    subline: 'You definitely need another lamp before finishing homework.',
+    likes: '121K',
+    comments: '2,408',
+    gradient: 'from-orange-500 via-red-500 to-pink-600',
+    accent: 'text-orange-50',
+    badgeText: 'LIMITED',
+    icon: 'clock',
+  },
+  {
+    id: 'c10',
+    tag: 'NEXT EPISODE',
+    handle: '@binge.stream',
+    headline: 'Cliffhanger ended 3 seconds ago. Ready for the reveal?',
+    subline: 'Everyone already spoiled it in the comments.',
+    likes: '764K',
+    comments: '31.7K',
+    gradient: 'from-rose-600 via-purple-700 to-slate-900',
+    accent: 'text-rose-100',
+    badgeText: 'UP NEXT',
+    isCliffhanger: true,
+    icon: 'tv',
+  },
+  {
+    id: 'c11',
+    tag: 'IRONY',
+    handle: '@study.vibes',
+    headline: 'Top 5 apps that stop you from doomscrolling (thread)',
+    subline: 'Funny how you found this while scrolling… keep swiping.',
+    likes: '912K',
+    comments: '17.3K',
+    gradient: 'from-teal-400 via-emerald-500 to-lime-500',
+    accent: 'text-teal-50',
+    icon: 'sparkles',
+  },
+  {
+    id: 'c12',
+    tag: 'REPLAY',
+    handle: '@cat.physics',
+    headline: 'Orange cat calculates a jump for 9 full seconds… then misses',
+    subline: 'Okay that one actually deserved five seconds.',
+    likes: '2.4M',
+    comments: '53.0K',
+    gradient: 'from-amber-400 via-yellow-500 to-orange-500',
+    accent: 'text-amber-950',
+    icon: 'flame',
+  },
+];
+
+export function getFeedCard(index: number): FeedCard {
+  const safe = ((index % FEED_CARDS.length) + FEED_CARDS.length) % FEED_CARDS.length;
+  return FEED_CARDS[safe];
+}
