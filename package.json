@@ -6,10 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "postbuild": "node scripts/offline.mjs",
     "preview": "vite preview",
+    "verify:progress": "tsx scripts/verify-progress.ts",
     "verify:bots": "tsx scripts/verify-bots.ts"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
     "lucide-react": "^0.469.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

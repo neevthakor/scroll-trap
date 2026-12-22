@@ -13,8 +13,8 @@ export function RevealScreen({ reveal, endedByMidnight, onContinue }: RevealScre
   const bandChanged = reveal.startBand !== reveal.endBand;
 
   return (
-    <main className="flex h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-[#070911] px-6 text-center">
-      <div className="w-full max-w-md space-y-6">
+    <main className="reveal flex h-[100dvh] w-full flex-col items-center overflow-y-auto py-4 bg-[#070911] px-6 text-center">
+      <div className="my-auto w-full max-w-md space-y-4">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-400/30 bg-rose-500/10">
           <Clock className="h-6 w-6 text-coral" />
         </div>
@@ -62,7 +62,7 @@ export function RevealScreen({ reveal, endedByMidnight, onContinue }: RevealScre
           </div>
         )}
 
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-300">
           {reveal.cardsSwiped === 0
             ? 'Even before swiping, the Feed kept pulling your clock forward.'
             : `You swiped ${reveal.cardsSwiped} ${reveal.cardsSwiped === 1 ? 'card' : 'cards'} while the day ran at 4× speed.`}

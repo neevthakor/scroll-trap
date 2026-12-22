@@ -9,10 +9,17 @@ import { LandingScreen } from './components/LandingScreen';
 import { PauseModal } from './components/PauseModal';
 import { ResultsScreen } from './components/ResultsScreen';
 import { RevealScreen } from './components/RevealScreen';
+import { finish, loadProgress, saveProgress, localDay, initialProgress, type Progress, type Receipt } from './game/progress';
+import { Earnings } from './components/Progress';
+import { PlanDay } from './components/PlanDay';
+import { planTasks, type Plan } from './config/scenarios';
+import { Room } from './components/Room';
+import { MotionContext, useSystemMotion } from './hooks/useReducedMotion';
 import { BALANCE } from './config/balance';
 import { createInitialState, gameReducer } from './game/reducer';
 import {
   computeScoreSummary,
+  getDayBand,
   getRemainingRealSec,
   loadBestScore,
   loadMuted,
@@ -34,13 +41,36 @@ function readBootParams(): { demoMode: boolean; seed: number } {
 }
 
 export function App() {
-  const bootRef = useRef(readBootParams());
+  const [bootParams] = useState(readBootParams);
   const [state, dispatch] = useReducer(
     gameReducer,
-    bootRef.current,
+    bootParams,
     (boot) => createInitialState(boot.seed, boot.demoMode)
   );
 
+  const [plan, setPlan] = useState<Plan>({ scenario: 0, title: '', step: '' });
+  const [progress, setProgress] = useState(() => loadProgress());
+  const [saved, setSaved] = useState(true);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const run = useRef(0);
+  function updateProgress(next: Progress) {
+    setProgress(next);
+    setSaved(saveProgress(next));
+  }
+  const systemMotion = useSystemMotion();
+  const [reduce, setReduce] = useState(() => {
+    try { return localStorage.getItem('scroll_trap_motion_v1') === '1'; } catch { return false; }
+  });
+  const quiet = systemMotion || reduce;
+  const motionControl = (
+    <label className="motion-control">
+      <input type="checkbox" checked={quiet} disabled={systemMotion} onChange={e => {
+        setReduce(e.target.checked);
+        try { localStorage.setItem('scroll_trap_motion_v1', e.target.checked ? '1' : '0'); } catch { /* Session only */ }
+      }}/>
+      Reduce motion {systemMotion && '(system)'}
+    </label>
+  );
   const [muted, setMuted] = useState<boolean>(() => {
     const initial = loadMuted();
     soundEngine.setMuted(initial);
@@ -86,10 +116,15 @@ export function App() {
     }
   });
 
-  // Save best score once per completed day
+  // Settle rewards and best score once per completed day
   useEffect(() => {
     if (state.screen === 'results' && !savedResultRef.current) {
       savedResultRef.current = true;
+      const result = finish(progress, state, run.current, localDay());
+      if (result) {
+        updateProgress(result.next);
+        setReceipt(result.receipt);
+      }
       const summary = computeScoreSummary(state);
       const prevBest = loadBestScore();
       const updated = saveBestScore(summary.score);
@@ -98,19 +133,24 @@ export function App() {
     } else if (state.screen !== 'results') {
       savedResultRef.current = false;
     }
-  }, [state]);
+  }, [state, progress]);
 
   // Keyboard controls (Enter is intentionally left to native button focus so it never double-fires)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (howToPlayOpen) return;
+        if (howToPlayOpen || state.screen === 'landing') return;
         e.preventDefault();
         soundEngine.unlock();
         dispatch({ type: 'TOGGLE_PAUSE' });
         return;
       }
 
+      if (state.screen === 'feed' && e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) dispatch({ type: 'SET_HOLDING_PUT_IT_DOWN', holding: true });
+        return;
+      }
       if (state.screen === 'game') {
         if (e.code === 'Space') {
           e.preventDefault();
@@ -143,6 +183,7 @@ export function App() {
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
         dispatch({ type: 'SET_HOLDING_WORK', holding: false });
+        dispatch({ type: 'SET_HOLDING_PUT_IT_DOWN', holding: false });
       }
     };
 
@@ -172,16 +213,21 @@ export function App() {
   const handleStart = () => {
     soundEngine.unlock();
     setIsNewBest(false);
+    setReceipt(null);
+    run.current = progress.runs + 1;
     dispatch({
       type: 'START_DAY',
-      seed: bootRef.current.seed,
-      demoMode: bootRef.current.demoMode,
+      tasks: planTasks(plan),
+      seed: bootParams.seed,
+      demoMode: bootParams.demoMode,
     });
   };
 
   const handlePlayAgain = () => {
     soundEngine.unlock();
     setIsNewBest(false);
+    setReceipt(null);
+    run.current = progress.runs + 1;
     dispatch({ type: 'PLAY_AGAIN' });
   };
 
@@ -189,17 +235,29 @@ export function App() {
     if (state.screen === 'landing') {
       return (
         <>
-          <LandingScreen
-            bestScore={bestScore}
-            muted={muted}
-            demoMode={state.demoMode}
-            onStart={handleStart}
-            onOpenHowToPlay={() => {
-              soundEngine.unlock();
-              setHowToPlayOpen(true);
-            }}
-            onToggleMute={handleToggleMute}
-          />
+          <div ref={el => { if (el) el.inert = howToPlayOpen; }}>
+            <LandingScreen
+              scenario={<PlanDay plan={plan} onChange={setPlan} demo={state.demoMode}/>}
+              progress={progress}
+              update={updateProgress}
+              settings={<>
+                {motionControl}
+                <p>Coins, daily streaks and collections stay in this browser. Clearing site data can erase them. Changing the device clock or time zone can affect your streak.</p>
+                {!saved && <p>Storage unavailable. Progress lasts only for this session.</p>}
+                <button className="reset" onClick={() => {
+                  if (window.confirm('Reset coins, daily streak, challenges, achievements and cosmetics? Your best score and preferences will stay.')) updateProgress(initialProgress());
+                }}>Reset progress</button>
+              </>}
+              bestScore={bestScore}
+              muted={muted}
+              onStart={handleStart}
+              onOpenHowToPlay={() => {
+                soundEngine.unlock();
+                setHowToPlayOpen(true);
+              }}
+              onToggleMute={handleToggleMute}
+            />
+          </div>
           <HowToPlayModal open={howToPlayOpen} onClose={() => setHowToPlayOpen(false)} />
         </>
       );
@@ -256,6 +314,7 @@ export function App() {
           state={state}
           bestScore={bestScore}
           isNewBest={isNewBest}
+          earnings={receipt && <Earnings receipt={receipt} progress={progress} saved={saved}/>}
           onPlayAgain={handlePlayAgain}
           onReturnHome={() => {
             soundEngine.unlock();
@@ -270,45 +329,46 @@ export function App() {
 
     return (
       <>
-        <DeskScreen
-          state={state}
-          muted={muted}
-          onSelectTask={(taskId) => {
-            soundEngine.unlock();
-            dispatch({ type: 'SELECT_TASK', taskId });
-          }}
-          onHoldWorkChange={(holding) => {
-            if (holding) soundEngine.unlock();
-            dispatch({ type: 'SET_HOLDING_WORK', holding });
-          }}
-          onTwoMinuteStart={() => {
-            soundEngine.unlock();
-            dispatch({ type: 'USE_TWO_MINUTE_START' });
-          }}
-          onFocusMode={() => {
-            soundEngine.unlock();
-            dispatch({ type: 'USE_FOCUS_MODE' });
-          }}
-          onControlledBreak={() => {
-            soundEngine.unlock();
-            dispatch({ type: 'USE_CONTROLLED_BREAK' });
-          }}
-          onPhoneAway={() => {
-            soundEngine.unlock();
-            dispatch({ type: 'USE_PHONE_AWAY' });
-          }}
-          onDismissNotification={(id) => {
-            soundEngine.unlock();
-            dispatch({ type: 'DISMISS_NOTIFICATION', id });
-          }}
-          onEnterFeed={(id) => {
-            soundEngine.unlock();
-            dispatch({ type: 'ENTER_FEED', notificationId: id });
-          }}
-          onPause={() => dispatch({ type: 'TOGGLE_PAUSE' })}
-          onToggleMute={handleToggleMute}
-        />
-
+        <div ref={el => { if (el) el.inert = state.screen === 'decision'; }}>
+          <DeskScreen
+            state={state}
+            muted={muted}
+            onSelectTask={(taskId) => {
+              soundEngine.unlock();
+              dispatch({ type: 'SELECT_TASK', taskId });
+            }}
+            onHoldWorkChange={(holding) => {
+              if (holding) soundEngine.unlock();
+              dispatch({ type: 'SET_HOLDING_WORK', holding });
+            }}
+            onTwoMinuteStart={() => {
+              soundEngine.unlock();
+              dispatch({ type: 'USE_TWO_MINUTE_START' });
+            }}
+            onFocusMode={() => {
+              soundEngine.unlock();
+              dispatch({ type: 'USE_FOCUS_MODE' });
+            }}
+            onControlledBreak={() => {
+              soundEngine.unlock();
+              dispatch({ type: 'USE_CONTROLLED_BREAK' });
+            }}
+            onPhoneAway={() => {
+              soundEngine.unlock();
+              dispatch({ type: 'USE_PHONE_AWAY' });
+            }}
+            onDismissNotification={(id) => {
+              soundEngine.unlock();
+              dispatch({ type: 'DISMISS_NOTIFICATION', id });
+            }}
+            onEnterFeed={(id) => {
+              soundEngine.unlock();
+              dispatch({ type: 'ENTER_FEED', notificationId: id });
+            }}
+            onPause={() => dispatch({ type: 'TOGGLE_PAUSE' })}
+            onToggleMute={handleToggleMute}
+          />
+        </div>
         {state.screen === 'decision' && (
           <FinalDecisionModal
             gameMinutes={state.gameMinutes}
@@ -328,24 +388,32 @@ export function App() {
   };
 
   return (
-    <>
-      {renderScreen()}
-      {state.screen === 'pause' && (
-        <PauseModal
-          muted={muted}
-          onResume={() => {
-            soundEngine.unlock();
-            dispatch({ type: 'RESUME' });
-          }}
-          onRestart={handlePlayAgain}
-          onReturnHome={() => {
-            soundEngine.unlock();
-            dispatch({ type: 'RETURN_LANDING' });
-          }}
-          onToggleMute={handleToggleMute}
-        />
-      )}
-    </>
+    <MotionContext.Provider value={quiet}>
+      <div className="world" data-screen={state.screen} data-quiet={quiet}
+        data-desk={progress.equipped.desk} data-plant={progress.equipped.plant}
+        data-phone={progress.equipped.phone} data-light={progress.equipped.light} data-effect={progress.equipped.effect}>
+        <Room band={getDayBand(state.gameMinutes)} quiet={quiet}/>
+        <div className="stage" ref={el => { if (el) el.inert = state.screen === 'pause'; }}>
+          {renderScreen()}
+        </div>
+        {state.screen === 'pause' && (
+          <PauseModal
+            motionControl={motionControl}
+            muted={muted}
+            onResume={() => {
+              soundEngine.unlock();
+              dispatch({ type: 'RESUME' });
+            }}
+            onRestart={handlePlayAgain}
+            onReturnHome={() => {
+              soundEngine.unlock();
+              dispatch({ type: 'RETURN_LANDING' });
+            }}
+            onToggleMute={handleToggleMute}
+          />
+        )}
+      </div>
+    </MotionContext.Provider>
   );
 }
 

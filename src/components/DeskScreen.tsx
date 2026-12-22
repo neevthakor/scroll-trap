@@ -15,12 +15,12 @@ import {
   Pause,
   PhoneOff,
   Shield,
+  Sprout,
   Zap,
 } from 'lucide-react';
 import { BALANCE } from '../config/balance';
 import {
   formatClock,
-  getDayBand,
   getWorkSpeedMultiplier,
 } from '../game/selectors';
 import type { GameState, TaskState } from '../game/types';
@@ -71,7 +71,6 @@ export function DeskScreen({
   onPause,
   onToggleMute,
 }: DeskScreenProps) {
-  const band = getDayBand(state.gameMinutes);
   const focusModeOn = state.focusModeRemainingSec > 0;
   const phoneAwayOn = state.phoneAwayRemainingSec > 0;
   const onBreak = state.breakRemainingSec > 0;
@@ -88,23 +87,12 @@ export function DeskScreen({
     state.notifications.length * 0.25 + state.feedEntries * 0.22
   );
 
-  // Ambient lighting progression across the day
-  const bgGradient = focusModeOn
-    ? 'from-[#071324] via-[#091c31] to-[#081221]'
-    : band === 'morning'
-      ? 'from-[#0a1326] via-[#0f1c36] to-[#0d182e]'
-      : band === 'afternoon'
-        ? 'from-[#10162b] via-[#181f33] to-[#201f30]'
-        : band === 'evening'
-          ? 'from-[#131124] via-[#1d172c] to-[#26172a]'
-          : 'from-[#060913] via-[#0a0f1d] to-[#111220]';
-
   // Coaching prompt (one at a time, cleared by doing it)
   let coachText: string | null = null;
-  if (state.onboardingStep === 'pick_task') coachText = 'Pick a task';
+  if (state.onboardingStep === 'pick_task') coachText = 'Pick a task to begin';
   else if (state.onboardingStep === 'hold_work') coachText = 'Hold to work';
   else if (state.onboardingStep === 'dismiss_notif' && state.notifications.length > 0) {
-    coachText = 'Dismiss it';
+    coachText = 'Dismiss a ping with × to stay focused';
   }
 
   const canUseTwoMin =
@@ -119,7 +107,7 @@ export function DeskScreen({
 
   return (
     <main
-      className={`relative flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b ${bgGradient} transition-colors duration-700`}
+      className="desk relative flex h-[100dvh] w-full flex-col overflow-y-auto"
     >
       {/* Subtle clutter glow when distractions win; calmed by Focus Mode */}
       {!focusModeOn && distractionLevel > 0.2 && (
@@ -205,19 +193,20 @@ export function DeskScreen({
           </div>
 
           {/* Streak */}
-          <div className="flex items-center gap-1" aria-label={`Streak ${state.streak}`}>
+          <div className="flex items-center gap-1" aria-label={`Run combo ${state.streak}`}>
             <Flame className="h-3.5 w-3.5 shrink-0 text-amber-300" />
             <span className="font-mono text-xs font-bold text-amber-200 tabular-nums">
-              {state.streak}
+              {state.streak} <span>combo</span>
             </span>
           </div>
         </div>
       </header>
 
       {/* Main center desk area */}
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-between gap-2 px-3 py-2">
+      <div className="board relative z-10 flex w-full flex-1 flex-col justify-between gap-2 px-3 py-2">
         {/* Contextual coaching OR active status pill */}
-        <div className="flex h-7 shrink-0 items-center justify-center">
+        <div className="coach relative flex min-h-7 shrink-0 items-center justify-center">
+          <span aria-hidden="true" className="plant"><Sprout/></span>
           {onBreak ? (
             <div className="inline-flex items-center gap-2 rounded-full border border-done/40 bg-done/15 px-3 py-0.5 text-xs font-semibold text-done">
               <Coffee className="h-3.5 w-3.5" />
@@ -263,7 +252,7 @@ export function DeskScreen({
               <button
                 key={task.id}
                 type="button"
-                disabled={task.completed}
+                aria-pressed={isSelected} disabled={task.completed}
                 onClick={() => onSelectTask(task.id)}
                 className={`group relative flex min-h-[48px] w-full flex-col justify-center overflow-hidden rounded-xl border px-3 py-1.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
                   task.completed
@@ -345,7 +334,7 @@ export function DeskScreen({
         {/* Bottom Dock: Protected from Notifications */}
         <div className="relative z-30 shrink-0 space-y-2 pb-1">
           {/* Abilities 1-4 */}
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="tools grid grid-cols-4 gap-1.5">
             <button
               type="button"
               disabled={!canUseTwoMin}
@@ -362,7 +351,7 @@ export function DeskScreen({
                 <Zap className="h-3.5 w-3.5 text-time" />
               </div>
               <span className="mt-0.5 text-[10px] font-semibold leading-tight">
-                {selectedTask && selectedTask.usedTwoMinuteStart ? 'Used' : '+15%'}
+                {selectedTask && selectedTask.usedTwoMinuteStart ? 'Used' : 'Start +15%'}
               </span>
             </button>
 
@@ -408,7 +397,7 @@ export function DeskScreen({
                 <Coffee className="h-3.5 w-3.5 text-done" />
               </div>
               <span className="mt-0.5 font-mono text-[10px] font-semibold leading-tight">
-                {state.breakCooldownSec > 0 ? `${Math.ceil(state.breakCooldownSec)}s` : '−30m'}
+                {state.breakCooldownSec > 0 ? `${Math.ceil(state.breakCooldownSec)}s` : 'Break −30m'}
               </span>
             </button>
 
@@ -443,6 +432,9 @@ export function DeskScreen({
           <button
             type="button"
             disabled={!selectedTask || onBreak}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.repeat) onHoldWorkChange(true); }}
+            onKeyUp={e => { if (e.key === 'Enter') onHoldWorkChange(false); }}
+            onBlur={() => onHoldWorkChange(false)}
             onPointerDown={() => onHoldWorkChange(true)}
             onPointerUp={() => onHoldWorkChange(false)}
             onPointerLeave={() => onHoldWorkChange(false)}
@@ -469,7 +461,7 @@ export function DeskScreen({
               {onBreak
                 ? 'Taking a break…'
                 : !selectedTask
-                  ? 'Select a task above'
+                  ? state.tasks.every(t => t.completed) ? 'All tasks complete!' : 'Select a task above'
                   : refocusing
                     ? `Refocusing… (${state.refocusRemainingSec.toFixed(1)}s)`
                     : state.isHoldingWork
@@ -483,7 +475,7 @@ export function DeskScreen({
             >
               {selectedTask
                 ? `${selectedTask.title} · Space`
-                : 'Hold button or Spacebar'}
+                : state.tasks.every(t => t.completed) ? 'Protect your focus until bedtime' : 'Hold button or Spacebar'}
             </span>
           </button>
         </div>

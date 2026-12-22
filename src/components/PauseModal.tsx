@@ -2,6 +2,7 @@ import { Home, Play, RotateCcw } from 'lucide-react';
 import { SoundToggle } from './SoundToggle';
 
 interface PauseModalProps {
+  motionControl: React.ReactNode;
   muted: boolean;
   onResume: () => void;
   onRestart: () => void;
@@ -10,7 +11,7 @@ interface PauseModalProps {
 }
 
 export function PauseModal({
-  muted,
+  motionControl, muted,
   onResume,
   onRestart,
   onReturnHome,
@@ -34,7 +35,7 @@ export function PauseModal({
         <div className="mt-5 flex flex-col gap-2.5">
           <button
             type="button"
-            onClick={onResume}
+            autoFocus onClick={onResume}
             className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-sky-400 font-bold text-slate-950 transition hover:bg-sky-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
           >
             <Play className="h-4 w-4 fill-slate-950" />
@@ -59,6 +60,7 @@ export function PauseModal({
             <span>Title screen</span>
           </button>
 
+          {motionControl}
           <div className="pt-1 flex justify-center">
             <SoundToggle muted={muted} onToggle={onToggleMute} />
           </div>

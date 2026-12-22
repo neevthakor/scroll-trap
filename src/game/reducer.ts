@@ -1,4 +1,4 @@
-import { BALANCE, TASK_DEFINITIONS, type TaskId } from '../config/balance';
+import { BALANCE, TASK_DEFINITIONS, type TaskId, type TaskDefinition } from '../config/balance';
 import { getTemplatesForBand, REBOUND_NOTIFICATION_TEMPLATES } from '../data/notifications';
 import { nextRandom, pickRandomIndex } from './rng';
 import { getDayBand, getGameMinPerSec, getWorkSpeedMultiplier } from './selectors';
@@ -16,8 +16,8 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function createInitialTasks(): TaskState[] {
-  return TASK_DEFINITIONS.map((def) => ({
+function createInitialTasks(tasks: readonly TaskDefinition[] = TASK_DEFINITIONS): TaskState[] {
+  return tasks.map((def) => ({
     id: def.id,
     title: def.title,
     firstStep: def.firstStep,
@@ -253,7 +253,7 @@ function finishDayByMidnight(state: GameState): GameState {
   );
 }
 
-export function createInitialState(seed: number = BALANCE.DEFAULT_SEED, demoMode = false): GameState {
+export function createInitialState(seed: number = BALANCE.DEFAULT_SEED, demoMode = false, tasks?: readonly TaskDefinition[]): GameState {
   return {
     screen: 'landing',
     previousScreen: 'landing',
@@ -271,7 +271,7 @@ export function createInitialState(seed: number = BALANCE.DEFAULT_SEED, demoMode
     streak: 0,
     longestStreak: 0,
 
-    tasks: createInitialTasks(),
+    tasks: createInitialTasks(tasks),
     selectedTaskId: null,
     refocusRemainingSec: 0,
     isHoldingWork: false,
@@ -557,7 +557,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'START_DAY': {
       const seed = action.seed ?? state.seed;
       const demoMode = action.demoMode ?? state.demoMode;
-      const fresh = createInitialState(seed, demoMode);
+      const fresh = createInitialState(seed, demoMode, action.tasks);
       return withCue(
         {
           ...fresh,
@@ -569,7 +569,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'PLAY_AGAIN': {
-      const fresh = createInitialState(state.seed, state.demoMode);
+      const fresh = createInitialState(state.seed, state.demoMode, state.tasks);
       return withCue(
         {
           ...fresh,

@@ -1,4 +1,4 @@
-import type { TaskId } from '../config/balance';
+import type { TaskId, TaskDefinition } from '../config/balance';
 
 export type ScreenMode =
   | 'landing'
@@ -160,7 +160,7 @@ export interface GameState {
 }
 
 export type GameAction =
-  | { type: 'START_DAY'; seed?: number; demoMode?: boolean }
+  | { type: 'START_DAY'; tasks?: readonly TaskDefinition[]; seed?: number; demoMode?: boolean }
   | { type: 'SKIP_INTRO' }
   | { type: 'TICK'; dt: number }
   | { type: 'SELECT_TASK'; taskId: TaskId }

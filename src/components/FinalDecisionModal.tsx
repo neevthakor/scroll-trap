@@ -39,7 +39,7 @@ export function FinalDecisionModal({
         <div className="mt-5 flex flex-col gap-3">
           <button
             type="button"
-            onClick={onSleep}
+            autoFocus onClick={onSleep}
             className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-400 px-4 text-sm font-bold text-slate-950 transition hover:bg-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
           >
             <Moon className="h-4 w-4" />

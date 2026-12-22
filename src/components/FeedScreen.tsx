@@ -100,6 +100,7 @@ export function FeedScreen({
 
   const handlePointerDownCard = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
     dragStartY.current = e.clientY;
     setDragOffsetY(0);
   };
@@ -143,12 +144,17 @@ export function FeedScreen({
 
   return (
     <main
-      onWheel={handleWheel}
+      onWheel={handleWheel} data-feed=""
       className={`relative flex h-[100dvh] w-full flex-col overflow-hidden bg-slate-950 ${
         reducedMotion ? '' : 'anim-feed-expand'
       }`}
     >
       {/* NOTE: Intentionally NO clock, NO tasks, NO focus/energy HUD inside The Feed */}
+
+      <div className="reactions" aria-hidden="true">
+        <i><Heart fill="white"/></i><i><Zap fill="white"/></i><i><MessageCircle fill="white"/></i>
+        <i><Music/></i><i><Flame fill="white"/></i><i><Sparkles/></i>
+      </div>
 
       {/* Minimal top-right pause button so touch users can always pause */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between p-3">
@@ -218,8 +224,8 @@ export function FeedScreen({
             )}
           </div>
 
-          <div className="relative z-10 my-auto space-y-4 py-4">
-            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-black/25 backdrop-blur-md">
+          <div className="relative z-10 post-copy my-auto space-y-4 py-4">
+            <div className="post-icon inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-black/25 backdrop-blur-md">
               <CardIcon icon={card.icon} />
             </div>
 
@@ -294,6 +300,9 @@ export function FeedScreen({
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-4 pb-5 pt-6">
         <button
           type="button"
+          onKeyDown={e => { if (e.key === 'Enter' && !e.repeat) onHoldPutItDownChange(true); }}
+          onKeyUp={e => { if (e.key === 'Enter') onHoldPutItDownChange(false); }}
+          onBlur={() => onHoldPutItDownChange(false)}
           onPointerDown={() => onHoldPutItDownChange(true)}
           onPointerUp={() => onHoldPutItDownChange(false)}
           onPointerLeave={() => onHoldPutItDownChange(false)}
@@ -303,7 +312,7 @@ export function FeedScreen({
           className={`hold-button pointer-events-auto relative min-h-[48px] w-full max-w-[240px] overflow-hidden rounded-full border text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-300 ${
             isHoldingPutItDown
               ? 'border-slate-300/70 bg-slate-800/90 text-slate-100'
-              : 'border-slate-700/80 bg-slate-900/75 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+              : 'border-slate-700/80 bg-slate-900/75 text-slate-200 hover:border-slate-500 hover:text-slate-200'
           }`}
         >
           <span
@@ -312,7 +321,7 @@ export function FeedScreen({
             className="absolute inset-y-0 left-0 bg-gradient-to-r from-sky-500/40 to-emerald-400/50 transition-[width] duration-75"
           />
           <span className="relative z-10">
-            {isHoldingPutItDown ? 'Keep holding…' : 'Put it down (hold 1.5s)'}
+            {isHoldingPutItDown ? 'Keep holding…' : 'Put it down · Hold 1.5s'}
           </span>
         </button>
       </div>

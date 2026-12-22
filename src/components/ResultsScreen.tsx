@@ -20,6 +20,7 @@ import { TimelineRibbon } from './TimelineRibbon';
 
 interface ResultsScreenProps {
   state: GameState;
+  earnings: React.ReactNode;
   bestScore: number;
   isNewBest: boolean;
   onPlayAgain: () => void;
@@ -28,6 +29,7 @@ interface ResultsScreenProps {
 
 export function ResultsScreen({
   state,
+  earnings,
   bestScore,
   isNewBest,
   onPlayAgain,
@@ -35,8 +37,8 @@ export function ResultsScreen({
 }: ResultsScreenProps) {
   const summary = useMemo(() => computeScoreSummary(state), [state]);
   const counterSim = useMemo(
-    () => simulateFocusedDay(state.seed, state.demoMode),
-    [state.seed, state.demoMode]
+    () => simulateFocusedDay(state.seed, state.demoMode, state.tasks),
+    [state.seed, state.demoMode, state.tasks]
   );
 
   const isMaster = summary.rankId === 'attention_master';
@@ -51,10 +53,10 @@ export function ResultsScreen({
           : 'border-rose-400/50 bg-rose-500/15 text-rose-300';
 
   return (
-    <main className="subtle-scroll flex h-[100dvh] w-full justify-center overflow-y-auto bg-gradient-to-b from-[#080d18] via-[#0b1324] to-[#0f192d] px-4 py-5">
+    <main className="results subtle-scroll flex h-[100dvh] w-full justify-center overflow-y-auto bg-gradient-to-b from-[#080d18] via-[#0b1324] to-[#0f192d] px-4 py-5">
       {isMaster && <Confetti />}
 
-      <div className="relative z-10 w-full max-w-lg space-y-4 pb-6">
+      <div className="report relative z-10 w-full pb-6">
         {/* Header & Rank */}
         <header className="rounded-3xl border border-slate-700/70 bg-slate-900/75 p-5 text-center shadow-xl">
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -93,14 +95,15 @@ export function ResultsScreen({
           <TimelineRibbon
             label="Your day"
             sublabel={`${summary.tasksCompleted}/${summary.totalTasks} tasks`}
-            segments={state.timeline}
+            deadlines={state.tasks.map(t => t.deadlineMin)} segments={state.timeline}
           />
           <TimelineRibbon
-            label="Same day, phone away"
+            label="Focused player · simulated"
             sublabel={`${counterSim.tasksCompleted}/${summary.totalTasks} tasks`}
-            segments={counterSim.timeline}
+            deadlines={state.tasks.map(t => t.deadlineMin)} segments={counterSim.timeline}
           />
 
+          <p className="text-xs text-slate-300">A simulated player uses the same seed and tasks and avoids the Feed. Real outcomes can vary.</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-[11px] text-slate-300">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" />
@@ -118,9 +121,14 @@ export function ResultsScreen({
               <span className="h-2.5 w-2.5 rounded-sm bg-sky-400/70" />
               <span>Sleep</span>
             </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-slate-700" />
+              <span>Idle</span>
+            </span>
           </div>
         </section>
 
+        {earnings}
         {/* Key Stats */}
         <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3">
@@ -156,7 +164,7 @@ export function ResultsScreen({
           <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3">
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
               <Flame className="h-3.5 w-3.5 text-amber-300" />
-              <span>Best streak</span>
+              <span>Top combo</span>
             </div>
             <p className="mt-1 font-mono text-xl font-bold text-amber-200 tabular-nums">
               {summary.longestStreak}

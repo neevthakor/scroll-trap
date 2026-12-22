@@ -28,14 +28,14 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
       aria-labelledby="how-to-play-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-[#0f192d] p-5 shadow-2xl">
+      <div className="w-full max-h-full overflow-y-auto max-w-md rounded-2xl border border-slate-700/80 bg-[#0f192d] p-5 shadow-2xl">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
           <h2 id="how-to-play-title" className="text-lg font-bold tracking-tight text-slate-100">
             How to play
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            autoFocus onClick={onClose}
             aria-label="Close how to play"
             className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
           >
@@ -59,7 +59,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
           <li className="flex items-start gap-3">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-time" />
             <span>
-              <strong className="text-slate-100">Escape the Feed:</strong> hold &ldquo;Put it down&rdquo; for 1.5s to see how much time really vanished.
+              <strong className="text-slate-100">Escape the Feed:</strong> hold &ldquo;Put it down&rdquo; or Space for 1.5s to see how much time really vanished.
             </span>
           </li>
         </ul>

@@ -40,7 +40,7 @@ export function NotificationStack({
   return (
     <div
       aria-label="Incoming phone notifications"
-      className="pointer-events-none fixed inset-x-0 top-[84px] bottom-[146px] z-30 flex flex-col justify-start gap-2 overflow-hidden px-3 md:inset-x-auto md:bottom-auto md:right-4 md:top-[76px] md:w-[320px] md:px-0"
+      className="alerts subtle-scroll"
     >
       {notifications.slice(-3).reverse().map((notif, idx) => {
         const isTop = idx === 0;
@@ -87,7 +87,7 @@ export function NotificationStack({
                 </div>
                 <p className="truncate text-[11px] text-slate-300">{notif.body}</p>
                 <span className="mt-0.5 inline-block text-[10px] font-semibold text-rose-300">
-                  Tap: &ldquo;Just 5 min&rdquo; →
+                  &ldquo;Just 5 min&rdquo; →
                 </span>
               </div>
             </button>

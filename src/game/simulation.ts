@@ -1,4 +1,4 @@
-import { BALANCE } from '../config/balance';
+import { BALANCE, type TaskDefinition } from '../config/balance';
 import { createInitialState, gameReducer } from './reducer';
 import type { GameState, TimelineSegment } from './types';
 
@@ -13,9 +13,9 @@ export interface SimulatedDayResult {
  * Simulates the exact same seeded day with a focused player who keeps their
  * phone away, uses abilities sensibly, dismisses distractions, and sleeps at 10:30 PM.
  */
-export function simulateFocusedDay(seed: number, demoMode = false): SimulatedDayResult {
+export function simulateFocusedDay(seed: number, demoMode = false, tasks?: readonly TaskDefinition[]): SimulatedDayResult {
   let state = createInitialState(seed, demoMode);
-  state = gameReducer(state, { type: 'START_DAY', seed, demoMode });
+  state = gameReducer(state, { type: 'START_DAY', seed, demoMode, tasks });
   state = gameReducer(state, { type: 'SKIP_INTRO' });
 
   const dt = 0.05;

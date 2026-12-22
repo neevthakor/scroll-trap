@@ -21,7 +21,7 @@ export function IntroScreen({ introElapsedSec, onSkip }: IntroScreenProps) {
             showSecondLine ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          Your assignment is due tonight.
+          Five tasks. One day. The clock is ticking.
         </p>
       </div>
 

@@ -5,6 +5,7 @@ interface TimelineRibbonProps {
   label: string;
   sublabel?: string;
   segments: TimelineSegment[];
+  deadlines: number[];
 }
 
 function segmentColor(kind: TimelineKind): string {
@@ -23,7 +24,7 @@ function segmentColor(kind: TimelineKind): string {
   }
 }
 
-export function TimelineRibbon({ label, sublabel, segments }: TimelineRibbonProps) {
+export function TimelineRibbon({ label, sublabel, segments, deadlines }: TimelineRibbonProps) {
   const span = BALANCE.DAY_TOTAL_GAME_MIN;
 
   return (
@@ -56,8 +57,7 @@ export function TimelineRibbon({ label, sublabel, segments }: TimelineRibbonProp
           );
         })}
 
-        {/* Deadline ticks: 3 PM, 6 PM, 9 PM, 10:30 PM */}
-        {[15 * 60, 18 * 60, 21 * 60, 22 * 60 + 30].map((min) => {
+        {Array.from(new Set([...deadlines, BALANCE.FINAL_DECISION_MIN])).map((min) => {
           const pct = ((min - BALANCE.DAY_START_MIN) / span) * 100;
           return (
             <div
@@ -69,7 +69,7 @@ export function TimelineRibbon({ label, sublabel, segments }: TimelineRibbonProp
         })}
       </div>
 
-      <div className="flex justify-between font-mono text-[10px] text-slate-500">
+      <div className="flex justify-between font-mono text-[10px] text-slate-300">
         <span>8 AM</span>
         <span>12 PM</span>
         <span>4 PM</span>

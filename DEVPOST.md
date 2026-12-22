@@ -12,11 +12,11 @@ My real problem is familiar to a lot of students and builders: I pick up my phon
 
 The game alternates between two contrasting worlds across a 150-second day (or 75 seconds with `?demo=1`):
 
-1. **The Desk:** Calm dark navy interface with only four visible HUD items—clock, focus, energy, and streak. Players hold the Work button (or `Space`) to advance their selected task. Switching incomplete tasks costs 2 seconds of refocusing.
+1. **The Desk:** Calm blue room with a warmly lit desk and an interface with only four visible HUD items—clock, focus, energy, and the in-run combo. Players hold the Work button (or `Space`) to advance their selected task. Switching incomplete tasks costs 2 seconds of refocusing.
 2. **The Feed:** Tapping a notification expands it to fill the entire screen. The clock, tasks, and resources disappear completely while the day silently runs at **4× speed**. Players swipe through endless colorful original cards (including unresolved *"Wait for Part 2"* cliffhangers) with rising-pitch Web Audio pop sounds. Escaping requires holding a quiet **"Put it down"** button for 1.5 seconds.
 3. **The Reveal:** On exit, audio drops to silence and the screen confronts you with the real elapsed cost (for example: *"You said 5 minutes. It was 2h 34m."*), the shifted time of day, and any deadlines passed while scrolling.
 4. **Late-Night Choice (10:30 PM):** Choose between *"Put the phone away and sleep"* (ending early with a rest bonus) or *"One more episode"* (dropping straight back into the Feed).
-5. **Two-Timeline Debrief:** Results compare **"Your day"** against **"Same day, phone away"** simulated from the exact same deterministic seed, alongside a behavior-chosen takeaway and one concrete action for tonight: *"Put your phone in another room for one 25-minute session."*
+5. **Two-Timeline Debrief:** Results compare **"Your day"** against a simulated focused player using the same deterministic seed and task plan, alongside a behavior-chosen takeaway and one concrete action for tonight: *"Put your phone in another room for one 25-minute session."*
 
 ## Mechanics as Doomscrolling
 
@@ -41,12 +41,12 @@ Rather than lecturing, the game rewards real-world self-regulation tools directl
 - Vite
 - Tailwind CSS 3
 - Lucide React
-- Native Web Audio API (zero external audio/image assets)
-- `localStorage` for best score and mute preference
+- Native Web Audio API, original generated desk artwork and CSS 2.5D effects
+- Versioned browser saves for progress, best score, audio and motion preferences
 
 ## Challenges We Faced
 
-- **Keeping the Desk readable on `360×640` mobile screens without page scroll** while ensuring up to three escalating notifications never overlap the Pause button, the Work hold button, or their own 44 px close targets. Solved with a compact two-row mobile HUD header and a fixed non-blocking notification zone bounded strictly between the header and bottom dock.
+- **Keeping the Desk readable on `360×640` mobile screens without page scroll** while ensuring up to three escalating notifications never overlap the Pause button, the Work hold button, or their own 44 px close targets. Solved with a compact two-row mobile HUD header and a horizontally scrollable alert area above the task list.
 - **Preventing `Space` and `Enter` input bugs** (like `Space` re-activating a previously clicked task button or `Enter` firing twice). Solved by intercepting `Space` cleanly inside active gameplay, avoiding any global `Enter` listener, and blocking text selection and long-press menus on hold buttons.
 - **Windows Application Control blocked Rollup's native `.node` binary during `vite build`.** Solved cleanly by switching Rollup to the official `@rollup/wasm-node@4.71.1` package via `package.json` `overrides`.
 - **Balancing the first bot pass:** Our initial tuning let a `Beginner` bot who fell into the Feed for 2h 22m still finish 4/5 tasks and earn `Attention Master` (2277 pts). Tightening `FOCUS_RECOVERY_PER_SEC` (`2.6` → `1.3`), raising `SCORE_FEED_MINUTE_PENALTY` (`2.2` → `3.5`), and adjusting rank thresholds separated `Focused` (5/5, `Attention Master`), `Beginner` (3/5, `Focus Fighter`), and `Click-everything` (0/5, `Feed Captive`).
@@ -54,8 +54,8 @@ Rather than lecturing, the game rewards real-world self-regulation tools directl
 
 ## Accomplishments
 
-- Built a complete, zero-dependency-asset game with a pure reducer (`src/game/reducer.ts`), centralized constants (`src/config/balance.ts`), and single delta-time loop with tab-hide auto-pause.
-- Implemented deterministic seeded simulation so the results screen generates a true counterfactual **"Same day, phone away"** ribbon from the exact same schedule.
+- Built a self-contained browser game with a pure reducer (`src/game/reducer.ts`), centralized constants (`src/config/balance.ts`), and single delta-time loop with tab-hide auto-pause.
+- Implemented deterministic seeded simulation so the results screen compares the player with a simulated focused player using the same seed and tasks.
 - Verified core balance behavior headlessly with three scripted bots (Focused, Beginner, Click-everything).
 
 ## What I Learned
@@ -66,13 +66,13 @@ Rather than lecturing, the game rewards real-world self-regulation tools directl
 
 ## Future Work
 
-- Optional custom task lists where players enter their own real assignments for the day.
+- Extend the optional custom first task to a full editable task list.
 - Shareable end-of-day timeline comparison cards (PNG export).
-- Additional daily scenarios (exam eve, hackathon crunch day, weekend reset).
+- More scenarios beyond Exam Eve, Internship Deadline and Weekend Reset.
 - Subtle haptic vibration patterns via the Vibration API on supported mobile browsers.
 
 ## Links
 
 - Live Demo: `[ADD LIVE VERCEL URL]`
-- Source Code: `[ADD GITHUB URL]`
+- [Source code](https://github.com/neevthakor/scroll-trap)
 - Demo Video: `[ADD VIDEO URL]`

@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+
+export const MotionContext = createContext(false);
 
 export function useReducedMotion(): boolean {
+  return useContext(MotionContext);
+}
+
+export function useSystemMotion(): boolean {
   const [reduced, setReduced] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
