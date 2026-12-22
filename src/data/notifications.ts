@@ -103,6 +103,40 @@ export const REBOUND_NOTIFICATION_TEMPLATES: readonly NotificationTemplate[] = [
   },
 ];
 
+export const TEMPTING_OFFER_TEMPLATES: readonly NotificationTemplate[] = [
+  {
+    title: 'Quick break? Just 5 min',
+    body: 'Instant breather when you are drained (+energy, +focus).',
+    category: 'offer',
+    minBand: 'morning',
+  },
+  {
+    title: 'Quick break? Just 5 min',
+    body: 'Reset your head for five minutes, then back to work.',
+    category: 'personal',
+    minBand: 'morning',
+  },
+];
+
+export const IMPORTANT_NOTIFICATION_TEMPLATES = {
+  mentor_deadline: {
+    title: 'Maya · Team lead',
+    body: 'Moved your deadline up by 2 hours — confirm today.',
+    category: 'chat' as const,
+    targetTaskId: 'internship' as const,
+    feedCtaTitle: 'See the team recap clip · Just 5 min',
+    feedCtaSubtitle: 'Shared right under her message in the same app.',
+  },
+  rubric_update: {
+    title: 'Prof. Nair · Course portal',
+    body: 'Updated the checklist — open before submitting.',
+    category: 'personal' as const,
+    targetTaskId: 'assignment' as const,
+    feedCtaTitle: 'Read student replies below · Just 5 min',
+    feedCtaSubtitle: 'Everyone is commenting on the change right now.',
+  },
+} as const;
+
 export function bandRank(band: DayBand): number {
   switch (band) {
     case 'morning':

@@ -10,12 +10,10 @@ import {
   Coffee,
   Dumbbell,
   FileText,
-  Flame,
   Hand,
   Pause,
   PhoneOff,
   Shield,
-  Sprout,
   Zap,
 } from 'lucide-react';
 import { BALANCE } from '../config/balance';
@@ -36,8 +34,9 @@ interface DeskScreenProps {
   onFocusMode: () => void;
   onControlledBreak: () => void;
   onPhoneAway: () => void;
-  onDismissNotification: (id: number) => void;
-  onEnterFeed: (id: number) => void;
+  onStartDismissHold: (id: number) => void;
+  onStopDismissHold: () => void;
+  onOpenNotification: (id: number) => void;
   onPause: () => void;
   onToggleMute: () => void;
 }
@@ -66,8 +65,9 @@ export function DeskScreen({
   onFocusMode,
   onControlledBreak,
   onPhoneAway,
-  onDismissNotification,
-  onEnterFeed,
+  onStartDismissHold,
+  onStopDismissHold,
+  onOpenNotification,
   onPause,
   onToggleMute,
 }: DeskScreenProps) {
@@ -92,7 +92,7 @@ export function DeskScreen({
   if (state.onboardingStep === 'pick_task') coachText = 'Pick a task to begin';
   else if (state.onboardingStep === 'hold_work') coachText = 'Hold to work';
   else if (state.onboardingStep === 'dismiss_notif' && state.notifications.length > 0) {
-    coachText = 'Dismiss a ping with × to stay focused';
+    coachText = 'Read alerts first — hold × to dismiss';
   }
 
   const canUseTwoMin =
@@ -129,7 +129,7 @@ export function DeskScreen({
         />
       )}
 
-      {/* Top HUD — Strictly ONLY clock, focus, energy, streak (+ mute & pause) */}
+      {/* Top HUD — Clock, focus, energy (+ mute & pause). No streaks or coins. */}
       <header className="relative z-20 flex shrink-0 flex-col gap-1 border-b border-slate-800/80 bg-[#091120]/85 px-3 py-1.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:py-2">
         <div className="flex items-center justify-between gap-2 sm:contents">
           {/* Clock */}
@@ -153,11 +153,11 @@ export function DeskScreen({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 sm:order-2 sm:justify-center sm:gap-5">
+        <div className="flex items-center justify-center gap-5 sm:order-2 sm:gap-6">
           {/* Focus */}
           <div className="flex items-center gap-1.5" aria-label={`Focus ${Math.round(state.focus)} percent`}>
             <Brain className="h-3.5 w-3.5 shrink-0 text-focus" />
-            <div className="h-2 w-14 overflow-hidden rounded-full bg-slate-800 sm:w-20">
+            <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-800 sm:w-24">
               <div
                 style={{ width: `${state.focus}%` }}
                 className="h-full bg-focus transition-[width] duration-100"
@@ -175,7 +175,7 @@ export function DeskScreen({
             ) : (
               <Battery className="h-3.5 w-3.5 shrink-0 text-done" />
             )}
-            <div className="h-2 w-14 overflow-hidden rounded-full bg-slate-800 sm:w-20">
+            <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-800 sm:w-24">
               <div
                 style={{ width: `${state.energy}%` }}
                 className={`h-full transition-[width] duration-100 ${
@@ -191,14 +191,6 @@ export function DeskScreen({
               {Math.round(state.energy)}
             </span>
           </div>
-
-          {/* Streak */}
-          <div className="flex items-center gap-1" aria-label={`Run combo ${state.streak}`}>
-            <Flame className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-            <span className="font-mono text-xs font-bold text-amber-200 tabular-nums">
-              {state.streak} <span>combo</span>
-            </span>
-          </div>
         </div>
       </header>
 
@@ -206,7 +198,6 @@ export function DeskScreen({
       <div className="board relative z-10 flex w-full flex-1 flex-col justify-between gap-2 px-3 py-2">
         {/* Contextual coaching OR active status pill */}
         <div className="coach relative flex min-h-7 shrink-0 items-center justify-center">
-          <span aria-hidden="true" className="plant"><Sprout/></span>
           {onBreak ? (
             <div className="inline-flex items-center gap-2 rounded-full border border-done/40 bg-done/15 px-3 py-0.5 text-xs font-semibold text-done">
               <Coffee className="h-3.5 w-3.5" />
@@ -484,8 +475,13 @@ export function DeskScreen({
       {/* Notifications live safely between header and bottom dock */}
       <NotificationStack
         notifications={state.notifications}
-        onDismiss={onDismissNotification}
-        onEnterFeed={onEnterFeed}
+        focus={state.focus}
+        energy={state.energy}
+        dismissHoldTargetId={state.dismissHoldTargetId}
+        dismissHoldSec={state.dismissHoldSec}
+        onStartDismissHold={onStartDismissHold}
+        onStopDismissHold={onStopDismissHold}
+        onOpenNotification={onOpenNotification}
       />
     </main>
   );

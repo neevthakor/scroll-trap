@@ -1,5 +1,5 @@
 import { BALANCE } from '../config/balance';
-import type { DayBand, GameState, RankId, ScoreSummary } from './types';
+import type { DayBand, GameState, RankId, ScoreSummary, TriggerId } from './types';
 
 export function getDayBand(gameMinutes: number): DayBand {
   if (gameMinutes < BALANCE.MORNING_END_MIN) return 'morning';
@@ -53,6 +53,22 @@ export function getFocusSpeedMultiplier(focus: number): number {
   return BALANCE.FOCUS_SPEED_BASE + Math.max(0, Math.min(100, focus)) / BALANCE.FOCUS_SPEED_DIVISOR;
 }
 
+export function getDismissHoldSec(focus: number): number {
+  const clamped = Math.max(0, Math.min(100, focus));
+  const fatigue = 1 - clamped / 100;
+  return (
+    BALANCE.DISMISS_HOLD_MIN_SEC +
+    fatigue * (BALANCE.DISMISS_HOLD_MAX_SEC - BALANCE.DISMISS_HOLD_MIN_SEC)
+  );
+}
+
+export function isTemptingState(energy: number, focus: number): boolean {
+  return (
+    energy < BALANCE.FEED_TEMPT_ENERGY_THRESHOLD ||
+    focus < BALANCE.FEED_TEMPT_FOCUS_THRESHOLD
+  );
+}
+
 export function getWorkSpeedMultiplier(state: GameState): number {
   let mult = getFocusSpeedMultiplier(state.focus);
   if (state.energy < BALANCE.ENERGY_LOW_THRESHOLD) {
@@ -68,23 +84,29 @@ export function getBuzzingCount(state: GameState): number {
   return state.notifications.reduce((sum, n) => sum + (n.buzzing ? 1 : 0), 0);
 }
 
-export function computeRank(score: number): {
+export function computeRank(
+  score: number,
+  importantMissed = 0
+): {
   rankId: RankId;
   rankLabel: string;
   rankDescription: string;
 } {
-  if (score >= BALANCE.RANK_MASTER_MIN) {
+  if (score >= BALANCE.RANK_MASTER_MIN && importantMissed === 0) {
     return {
       rankId: 'attention_master',
       rankLabel: 'Attention Master',
-      rankDescription: 'You guarded your hours and beat the scroll loop.',
+      rankDescription: 'You guarded your hours and read what actually mattered.',
     };
   }
   if (score >= BALANCE.RANK_FIGHTER_MIN) {
     return {
       rankId: 'focus_fighter',
       rankLabel: 'Focus Fighter',
-      rankDescription: 'Distractions hit hard, but you kept taking the wheel back.',
+      rankDescription:
+        importantMissed > 0
+          ? 'Strong focus, but blindly clearing alerts missed key updates.'
+          : 'Distractions hit hard, but you kept taking the wheel back.',
     };
   }
   if (score >= BALANCE.RANK_RECOVERING_MIN) {
@@ -102,6 +124,18 @@ export function computeRank(score: number): {
 }
 
 export function pickTakeaway(state: GameState, tasksCompleted: number): { title: string; text: string } {
+  if (state.importantMissed >= 1) {
+    return {
+      title: 'Read Before Dismissing',
+      text: `You missed ${state.importantMissed} important ${state.importantMissed === 1 ? 'update' : 'updates'} by clearing alerts blindly. Blocking everything has a cost too.`,
+    };
+  }
+  if (state.feedOfferEntries >= 1) {
+    return {
+      title: 'The Honest-Looking Trap',
+      text: 'The "quick break" gave instant relief, then quietly charged hours at 4× speed.',
+    };
+  }
   if (state.feedEntries >= 2 || state.feedReboundEntries >= 1) {
     return {
       title: 'The Feed Chain',
@@ -123,7 +157,7 @@ export function pickTakeaway(state: GameState, tasksCompleted: number): { title:
   if (tasksCompleted >= BALANCE.TAKEAWAY_GOOD_FOCUS_TASKS && state.feedEntries === 0) {
     return {
       title: 'Protected Attention',
-      text: 'You never opened the Feed once. Notice how much calmer the whole day felt when the clock stayed visible.',
+      text: 'You handled what mattered and never opened the Feed once.',
     };
   }
   if (state.feedEntries === 1) {
@@ -134,8 +168,15 @@ export function pickTakeaway(state: GameState, tasksCompleted: number): { title:
   }
   return {
     title: 'Small Starts Win',
-    text: 'Momentum beats willpower. Lower the friction to start, and silence notifications before they pile up.',
+    text: 'Momentum beats willpower. Lower the friction to start, and read real messages before shutting down distractions.',
   };
+}
+
+export function suggestTrigger(state: GameState): TriggerId {
+  if (state.finalDecisionChoice === 'episode') return 'bedtime';
+  if (state.importantMissed > 0 || state.notificationsIgnoredToBuzz >= 2) return 'stress';
+  if (state.taskSwitches >= 3) return 'hard_task';
+  return 'boredom';
 }
 
 export function computeScoreSummary(state: GameState): ScoreSummary {
@@ -147,8 +188,8 @@ export function computeScoreSummary(state: GameState): ScoreSummary {
 
   const tasksPts = tasksCompleted * BALANCE.SCORE_TASK_COMPLETED;
   const onTimeBonus = tasksOnTime * BALANCE.SCORE_TASK_ON_TIME_BONUS;
-  const distractionsPts = state.distractionsResisted * BALANCE.SCORE_DISTRACTION_RESISTED;
-  const streakPts = state.longestStreak * BALANCE.SCORE_STREAK_MULT;
+  const importantHandledPts = state.importantHandled * BALANCE.SCORE_IMPORTANT_HANDLED;
+  const importantMissedPenalty = state.importantMissed * BALANCE.SCORE_IMPORTANT_MISSED_PENALTY;
   const sleepBonus = sleptOnTime ? BALANCE.SCORE_SLEEP_BONUS : 0;
 
   const feedPenalty = Math.round(
@@ -162,15 +203,15 @@ export function computeScoreSummary(state: GameState): ScoreSummary {
   const rawScore =
     tasksPts +
     onTimeBonus +
-    distractionsPts +
-    streakPts +
+    importantHandledPts +
     sleepBonus -
+    importantMissedPenalty -
     feedPenalty -
     switchPenalty -
     episodePenalty;
 
   const score = Math.max(0, Math.round(rawScore));
-  const { rankId, rankLabel, rankDescription } = computeRank(score);
+  const { rankId, rankLabel, rankDescription } = computeRank(score, state.importantMissed);
   const takeaway = pickTakeaway(state, tasksCompleted);
 
   return {
@@ -183,22 +224,44 @@ export function computeScoreSummary(state: GameState): ScoreSummary {
     tasksOnTime,
     timeLostGameMin: Math.round(state.totalFeedGameMin),
     distractionsResisted: state.distractionsResisted,
-    longestStreak: state.longestStreak,
+    importantHandled: state.importantHandled,
+    importantMissed: state.importantMissed,
+    importantTotal: 2,
     sleptOnTime,
     takeawayTitle: takeaway.title,
     takeawayText: takeaway.text,
-    actionTonight: 'Put your phone in another room for one 25-minute session.',
+    defaultTrigger: suggestTrigger(state),
     breakdown: {
       tasks: tasksPts,
       onTimeBonus,
-      distractions: distractionsPts,
-      streak: streakPts,
+      importantHandled: importantHandledPts,
+      importantMissedPenalty,
       sleepBonus,
       feedPenalty,
       switchPenalty,
       episodePenalty,
     },
   };
+}
+
+export function loadSavedTrigger(): TriggerId | null {
+  try {
+    const raw = window.localStorage.getItem(BALANCE.STORAGE_TRIGGER_KEY);
+    if (raw === 'boredom' || raw === 'stress' || raw === 'hard_task' || raw === 'bedtime') {
+      return raw;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveTrigger(trigger: TriggerId): void {
+  try {
+    window.localStorage.setItem(BALANCE.STORAGE_TRIGGER_KEY, trigger);
+  } catch {
+    // Ignore storage restrictions
+  }
 }
 
 export function loadBestScore(): number {

@@ -4,29 +4,29 @@ import { DeskScreen } from './components/DeskScreen';
 import { FeedScreen } from './components/FeedScreen';
 import { FinalDecisionModal } from './components/FinalDecisionModal';
 import { HowToPlayModal } from './components/HowToPlayModal';
+import { ImportantMessageModal } from './components/ImportantMessageModal';
 import { IntroScreen } from './components/IntroScreen';
 import { LandingScreen } from './components/LandingScreen';
 import { PauseModal } from './components/PauseModal';
+import { PlanDay } from './components/PlanDay';
 import { ResultsScreen } from './components/ResultsScreen';
 import { RevealScreen } from './components/RevealScreen';
-import { finish, loadProgress, saveProgress, localDay, initialProgress, type Progress, type Receipt } from './game/progress';
-import { Earnings } from './components/Progress';
-import { PlanDay } from './components/PlanDay';
-import { planTasks, type Plan } from './config/scenarios';
 import { Room } from './components/Room';
-import { MotionContext, useSystemMotion } from './hooks/useReducedMotion';
 import { BALANCE } from './config/balance';
+import { planTasks, type Plan } from './config/scenarios';
 import { createInitialState, gameReducer } from './game/reducer';
 import {
   computeScoreSummary,
   getDayBand,
   getRemainingRealSec,
+  isTemptingState,
   loadBestScore,
   loadMuted,
   saveBestScore,
   saveMuted,
 } from './game/selectors';
 import { useGameLoop } from './hooks/useGameLoop';
+import { MotionContext, useSystemMotion } from './hooks/useReducedMotion';
 
 function readBootParams(): { demoMode: boolean; seed: number } {
   if (typeof window === 'undefined') {
@@ -49,14 +49,6 @@ export function App() {
   );
 
   const [plan, setPlan] = useState<Plan>({ scenario: 0, title: '', step: '' });
-  const [progress, setProgress] = useState(() => loadProgress());
-  const [saved, setSaved] = useState(true);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const run = useRef(0);
-  function updateProgress(next: Progress) {
-    setProgress(next);
-    setSaved(saveProgress(next));
-  }
   const systemMotion = useSystemMotion();
   const [reduce, setReduce] = useState(() => {
     try { return localStorage.getItem('scroll_trap_motion_v1') === '1'; } catch { return false; }
@@ -111,20 +103,21 @@ export function App() {
       }
     }
 
-    if (state.screen === 'pause' || state.screen === 'reveal' || state.screen === 'results' || state.screen === 'landing') {
+    if (
+      state.screen === 'pause' ||
+      state.screen === 'reveal' ||
+      state.screen === 'results' ||
+      state.screen === 'landing' ||
+      state.screen === 'message'
+    ) {
       soundEngine.stopHoldTone();
     }
   });
 
-  // Settle rewards and best score once per completed day
+  // Save best score once per completed day
   useEffect(() => {
     if (state.screen === 'results' && !savedResultRef.current) {
       savedResultRef.current = true;
-      const result = finish(progress, state, run.current, localDay());
-      if (result) {
-        updateProgress(result.next);
-        setReceipt(result.receipt);
-      }
       const summary = computeScoreSummary(state);
       const prevBest = loadBestScore();
       const updated = saveBestScore(summary.score);
@@ -133,7 +126,7 @@ export function App() {
     } else if (state.screen !== 'results') {
       savedResultRef.current = false;
     }
-  }, [state, progress]);
+  }, [state]);
 
   // Keyboard controls (Enter is intentionally left to native button focus so it never double-fires)
   useEffect(() => {
@@ -175,7 +168,7 @@ export function App() {
           dispatch({ type: 'USE_PHONE_AWAY' });
         } else if (e.key === 'x' || e.key === 'X') {
           soundEngine.unlock();
-          dispatch({ type: 'DISMISS_NOTIFICATION' });
+          dispatch({ type: 'START_DISMISS_HOLD' });
         }
       }
     };
@@ -185,11 +178,15 @@ export function App() {
         dispatch({ type: 'SET_HOLDING_WORK', holding: false });
         dispatch({ type: 'SET_HOLDING_PUT_IT_DOWN', holding: false });
       }
+      if (e.key === 'x' || e.key === 'X') {
+        dispatch({ type: 'STOP_DISMISS_HOLD' });
+      }
     };
 
     const onBlur = () => {
       dispatch({ type: 'SET_HOLDING_WORK', holding: false });
       dispatch({ type: 'SET_HOLDING_PUT_IT_DOWN', holding: false });
+      dispatch({ type: 'STOP_DISMISS_HOLD' });
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -213,8 +210,6 @@ export function App() {
   const handleStart = () => {
     soundEngine.unlock();
     setIsNewBest(false);
-    setReceipt(null);
-    run.current = progress.runs + 1;
     dispatch({
       type: 'START_DAY',
       tasks: planTasks(plan),
@@ -226,8 +221,6 @@ export function App() {
   const handlePlayAgain = () => {
     soundEngine.unlock();
     setIsNewBest(false);
-    setReceipt(null);
-    run.current = progress.runs + 1;
     dispatch({ type: 'PLAY_AGAIN' });
   };
 
@@ -238,15 +231,10 @@ export function App() {
           <div ref={el => { if (el) el.inert = howToPlayOpen; }}>
             <LandingScreen
               scenario={<PlanDay plan={plan} onChange={setPlan} demo={state.demoMode}/>}
-              progress={progress}
-              update={updateProgress}
+              demoMode={state.demoMode}
               settings={<>
                 {motionControl}
-                <p>Coins, daily streaks and collections stay in this browser. Clearing site data can erase them. Changing the device clock or time zone can affect your streak.</p>
-                {!saved && <p>Storage unavailable. Progress lasts only for this session.</p>}
-                <button className="reset" onClick={() => {
-                  if (window.confirm('Reset coins, daily streak, challenges, achievements and cosmetics? Your best score and preferences will stay.')) updateProgress(initialProgress());
-                }}>Reset progress</button>
+                <p>Best score, sound, motion and trigger preferences stay in this browser.</p>
               </>}
               bestScore={bestScore}
               muted={muted}
@@ -282,6 +270,8 @@ export function App() {
           cardsSwiped={state.feedCardsSwipedThisVisit}
           putItDownHoldSec={state.putItDownHoldSec}
           isHoldingPutItDown={state.isHoldingPutItDown}
+          energyBoostGiven={state.feedEnergyBoostGiven}
+          focusBoostGiven={state.feedFocusBoostGiven}
           onSwipe={(direction) => {
             soundEngine.unlock();
             dispatch({ type: 'SWIPE_FEED', direction });
@@ -314,7 +304,6 @@ export function App() {
           state={state}
           bestScore={bestScore}
           isNewBest={isNewBest}
-          earnings={receipt && <Earnings receipt={receipt} progress={progress} saved={saved}/>}
           onPlayAgain={handlePlayAgain}
           onReturnHome={() => {
             soundEngine.unlock();
@@ -324,12 +313,12 @@ export function App() {
       );
     }
 
-    // Active desk (also rendered behind pause or 10:30 PM final decision modal)
+    // Active desk (also rendered behind pause, important message, or 10:30 PM decision modal)
     const tasksRemaining = state.tasks.filter((t) => !t.completed).length;
 
     return (
       <>
-        <div ref={el => { if (el) el.inert = state.screen === 'decision'; }}>
+        <div ref={el => { if (el) el.inert = state.screen === 'decision' || state.screen === 'message'; }}>
           <DeskScreen
             state={state}
             muted={muted}
@@ -357,18 +346,39 @@ export function App() {
               soundEngine.unlock();
               dispatch({ type: 'USE_PHONE_AWAY' });
             }}
-            onDismissNotification={(id) => {
+            onStartDismissHold={(id) => {
               soundEngine.unlock();
-              dispatch({ type: 'DISMISS_NOTIFICATION', id });
+              dispatch({ type: 'START_DISMISS_HOLD', id });
             }}
-            onEnterFeed={(id) => {
+            onStopDismissHold={() => {
+              dispatch({ type: 'STOP_DISMISS_HOLD' });
+            }}
+            onOpenNotification={(id) => {
               soundEngine.unlock();
-              dispatch({ type: 'ENTER_FEED', notificationId: id });
+              dispatch({ type: 'OPEN_NOTIFICATION', notificationId: id });
             }}
             onPause={() => dispatch({ type: 'TOGGLE_PAUSE' })}
             onToggleMute={handleToggleMute}
           />
         </div>
+
+        {state.screen === 'message' && state.activeMessage && (
+          <ImportantMessageModal
+            message={state.activeMessage}
+            temptingOfferAvailable={isTemptingState(state.energy, state.focus)}
+            energyBoost={BALANCE.FEED_TEMPT_ENERGY_BOOST}
+            focusBoost={BALANCE.FEED_TEMPT_FOCUS_BOOST}
+            onBackToDesk={() => {
+              soundEngine.unlock();
+              dispatch({ type: 'CLOSE_MESSAGE' });
+            }}
+            onOpenFeed={() => {
+              soundEngine.unlock();
+              dispatch({ type: 'OPEN_FEED_FROM_MESSAGE' });
+            }}
+          />
+        )}
+
         {state.screen === 'decision' && (
           <FinalDecisionModal
             gameMinutes={state.gameMinutes}
@@ -389,9 +399,7 @@ export function App() {
 
   return (
     <MotionContext.Provider value={quiet}>
-      <div className="world" data-screen={state.screen} data-quiet={quiet}
-        data-desk={progress.equipped.desk} data-plant={progress.equipped.plant}
-        data-phone={progress.equipped.phone} data-light={progress.equipped.light} data-effect={progress.equipped.effect}>
+      <div className="world" data-screen={state.screen} data-quiet={quiet}>
         <Room band={getDayBand(state.gameMinutes)} quiet={quiet}/>
         <div className="stage" ref={el => { if (el) el.inert = state.screen === 'pause'; }}>
           {renderScreen()}

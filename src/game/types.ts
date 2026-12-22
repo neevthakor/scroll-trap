@@ -4,6 +4,7 @@ export type ScreenMode =
   | 'landing'
   | 'intro'
   | 'game'
+  | 'message'
   | 'feed'
   | 'reveal'
   | 'decision'
@@ -13,6 +14,10 @@ export type ScreenMode =
 export type DayBand = 'morning' | 'afternoon' | 'evening' | 'night';
 
 export type OnboardingStep = 'pick_task' | 'hold_work' | 'dismiss_notif' | 'done';
+
+export type ImportantKind = 'mentor_deadline' | 'rubric_update';
+
+export type TriggerId = 'boredom' | 'stress' | 'hard_task' | 'bedtime';
 
 export interface TaskState {
   id: TaskId;
@@ -38,6 +43,18 @@ export interface NotificationItem {
   buzzing: boolean;
   band: DayBand;
   isRebound: boolean;
+  isTemptingOffer?: boolean;
+  importantKind?: ImportantKind;
+  targetTaskId?: TaskId;
+}
+
+export interface ActiveMessageData {
+  kind: ImportantKind;
+  title: string;
+  body: string;
+  outcomeText: string;
+  feedCtaTitle: string;
+  feedCtaSubtitle: string;
 }
 
 export type TimelineKind = 'work' | 'feed' | 'break' | 'idle' | 'sleep';
@@ -58,6 +75,9 @@ export interface FeedRevealData {
   startBand: DayBand;
   endBand: DayBand;
   fromFinalDecision: boolean;
+  fromTemptingOffer: boolean;
+  energyBoostGiven: number;
+  focusBoostGiven: number;
 }
 
 export type SoundCue =
@@ -97,6 +117,7 @@ export interface GameState {
   longestStreak: number;
 
   // Tasks
+  baseTasks: TaskDefinition[];
   tasks: TaskState[];
   selectedTaskId: TaskId | null;
   refocusRemainingSec: number;
@@ -118,6 +139,11 @@ export interface GameState {
   firstNotificationSpawned: boolean;
   reboundWindowSec: number;
   reboundPending: boolean;
+  dismissHoldTargetId: number | null;
+  dismissHoldSec: number;
+  mentorDeadlineSpawned: boolean;
+  rubricUpdateSpawned: boolean;
+  activeMessage: ActiveMessageData | null;
 
   // The Feed
   feedStartMin: number;
@@ -127,6 +153,9 @@ export interface GameState {
   putItDownHoldSec: number;
   isHoldingPutItDown: boolean;
   feedFromFinalDecision: boolean;
+  feedFromTemptingOffer: boolean;
+  feedEnergyBoostGiven: number;
+  feedFocusBoostGiven: number;
   reveal: FeedRevealData | null;
 
   // Final Decision
@@ -141,8 +170,12 @@ export interface GameState {
   timeline: TimelineSegment[];
   feedEntries: number;
   feedReboundEntries: number;
+  feedOfferEntries: number;
   totalFeedGameMin: number;
   distractionsResisted: number;
+  importantHandled: number;
+  importantMissed: number;
+  importantMissedReasons: string[];
   notificationsIgnoredToBuzz: number;
   taskSwitches: number;
   breaksTaken: number;
@@ -169,8 +202,12 @@ export type GameAction =
   | { type: 'USE_FOCUS_MODE' }
   | { type: 'USE_CONTROLLED_BREAK' }
   | { type: 'USE_PHONE_AWAY' }
-  | { type: 'DISMISS_NOTIFICATION'; id?: number }
-  | { type: 'ENTER_FEED'; notificationId?: number }
+  | { type: 'START_DISMISS_HOLD'; id?: number }
+  | { type: 'STOP_DISMISS_HOLD' }
+  | { type: 'OPEN_NOTIFICATION'; notificationId?: number }
+  | { type: 'CLOSE_MESSAGE' }
+  | { type: 'OPEN_FEED_FROM_MESSAGE' }
+  | { type: 'ENTER_FEED'; notificationId?: number; fromOffer?: boolean }
   | { type: 'SWIPE_FEED'; direction?: 'next' | 'prev' }
   | { type: 'SET_HOLDING_PUT_IT_DOWN'; holding: boolean }
   | { type: 'EXIT_REVEAL' }
@@ -194,16 +231,18 @@ export interface ScoreSummary {
   tasksOnTime: number;
   timeLostGameMin: number;
   distractionsResisted: number;
-  longestStreak: number;
+  importantHandled: number;
+  importantMissed: number;
+  importantTotal: number;
   sleptOnTime: boolean;
   takeawayTitle: string;
   takeawayText: string;
-  actionTonight: string;
+  defaultTrigger: TriggerId;
   breakdown: {
     tasks: number;
     onTimeBonus: number;
-    distractions: number;
-    streak: number;
+    importantHandled: number;
+    importantMissedPenalty: number;
     sleepBonus: number;
     feedPenalty: number;
     switchPenalty: number;

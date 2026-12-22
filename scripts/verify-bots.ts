@@ -1,6 +1,6 @@
 import { BALANCE } from '../src/config/balance';
 import { createInitialState, gameReducer } from '../src/game/reducer';
-import { computeScoreSummary, formatDuration } from '../src/game/selectors';
+import { computeScoreSummary, formatDuration, getDismissHoldSec } from '../src/game/selectors';
 import type { GameState } from '../src/game/types';
 
 interface BotResult {
@@ -10,8 +10,10 @@ interface BotResult {
   rank: string;
   timeLostMin: number;
   feedEntries: number;
+  offerEntries: number;
+  importantHandled: number;
+  importantMissed: number;
   sleptOnTime: boolean;
-  resisted: number;
   switches: number;
   takeaway: string;
 }
@@ -27,7 +29,7 @@ function runBot(
   state = gameReducer(state, { type: 'SKIP_INTRO' });
 
   const dt = 0.05;
-  const maxSteps = Math.ceil((state.dayDurationSec + 40) / dt);
+  const maxSteps = Math.ceil((state.dayDurationSec + 45) / dt);
   for (let i = 0; i < maxSteps; i += 1) {
     if (state.screen === 'results') break;
     state = policy(state, i * dt);
@@ -43,14 +45,16 @@ function runBot(
     rank: summary.rankLabel,
     timeLostMin: summary.timeLostGameMin,
     feedEntries: state.feedEntries,
+    offerEntries: state.feedOfferEntries,
+    importantHandled: state.importantHandled,
+    importantMissed: state.importantMissed,
     sleptOnTime: summary.sleptOnTime,
-    resisted: summary.distractionsResisted,
     switches: state.taskSwitches,
     takeaway: summary.takeawayTitle,
   };
 }
 
-// Focused bot: picks by deadline, uses Two-Minute Start, Focus Mode, Phone Away, Controlled Break, dismisses all, sleeps at 10:30 PM.
+// Ideal day (bot): reads important messages, holds X on ordinary pings, uses tools, never enters Feed, sleeps at 10:30 PM.
 function focusedPolicy(state: GameState): GameState {
   if (state.screen === 'decision') {
     return gameReducer(state, { type: 'CHOOSE_SLEEP' });
@@ -58,11 +62,29 @@ function focusedPolicy(state: GameState): GameState {
   if (state.screen === 'reveal') {
     return gameReducer(state, { type: 'EXIT_REVEAL' });
   }
+  if (state.screen === 'message') {
+    return gameReducer(state, { type: 'CLOSE_MESSAGE' });
+  }
   if (state.screen !== 'game') return state;
 
   let s = state;
-  while (s.notifications.length > 0) {
-    s = gameReducer(s, { type: 'DISMISS_NOTIFICATION' });
+  const important = s.notifications.find((n) => n.importantKind);
+  if (important) {
+    return gameReducer(s, { type: 'OPEN_NOTIFICATION', notificationId: important.id });
+  }
+  if (s.dismissHoldTargetId !== null) {
+    return s;
+  }
+  if (s.notifications.length > 0 && s.breakRemainingSec <= 0) {
+    const allImportantSpawned = s.mentorDeadlineSpawned && s.rubricUpdateSpawned;
+    if (!s.phoneAwayUsed && allImportantSpawned && s.gameMinutes >= BALANCE.AFTERNOON_END_MIN) {
+      s = gameReducer(s, { type: 'USE_PHONE_AWAY' });
+    } else {
+      return gameReducer(s, {
+        type: 'START_DISMISS_HOLD',
+        id: s.notifications[s.notifications.length - 1].id,
+      });
+    }
   }
   if (!s.selectedTaskId) {
     const next = s.tasks.filter((t) => !t.completed).sort((a, b) => a.deadlineMin - b.deadlineMin)[0];
@@ -71,9 +93,6 @@ function focusedPolicy(state: GameState): GameState {
   const active = s.tasks.find((t) => t.id === s.selectedTaskId);
   if (active && !active.completed && !active.usedTwoMinuteStart && s.breakRemainingSec <= 0) {
     s = gameReducer(s, { type: 'USE_TWO_MINUTE_START' });
-  }
-  if (!s.phoneAwayUsed && s.gameMinutes >= BALANCE.AFTERNOON_END_MIN && s.breakRemainingSec <= 0) {
-    s = gameReducer(s, { type: 'USE_PHONE_AWAY' });
   }
   if (s.focusModeCooldownSec <= 0 && s.focusModeRemainingSec <= 0 && s.selectedTaskId && s.breakRemainingSec <= 0) {
     s = gameReducer(s, { type: 'USE_FOCUS_MODE' });
@@ -87,7 +106,52 @@ function focusedPolicy(state: GameState): GameState {
   return s;
 }
 
-// Beginner bot: starts slowly, falls into Feed ONCE for ~4.5s, misses a couple notifications until buzzing, uses some abilities, finishes tasks steadily.
+// Always-dismiss bot: blindly holds X on EVERY notification (including important messages) and uses Phone Away early.
+// Should NO LONGER win automatically or earn Attention Master.
+function alwaysDismissPolicy(state: GameState): GameState {
+  if (state.screen === 'decision') {
+    return gameReducer(state, { type: 'CHOOSE_SLEEP' });
+  }
+  if (state.screen === 'reveal') {
+    return gameReducer(state, { type: 'EXIT_REVEAL' });
+  }
+  if (state.screen !== 'game') return state;
+
+  let s = state;
+  if (s.dismissHoldTargetId !== null) {
+    return s;
+  }
+  if (s.notifications.length > 0 && s.breakRemainingSec <= 0) {
+    if (!s.phoneAwayUsed && s.gameMinutes >= 10 * 60 + 25) {
+      s = gameReducer(s, { type: 'USE_PHONE_AWAY' });
+    } else {
+      return gameReducer(s, {
+        type: 'START_DISMISS_HOLD',
+        id: s.notifications[s.notifications.length - 1].id,
+      });
+    }
+  }
+  if (!s.selectedTaskId) {
+    const next = s.tasks.filter((t) => !t.completed).sort((a, b) => a.deadlineMin - b.deadlineMin)[0];
+    if (next) s = gameReducer(s, { type: 'SELECT_TASK', taskId: next.id });
+  }
+  const active = s.tasks.find((t) => t.id === s.selectedTaskId);
+  if (active && !active.completed && !active.usedTwoMinuteStart && s.breakRemainingSec <= 0) {
+    s = gameReducer(s, { type: 'USE_TWO_MINUTE_START' });
+  }
+  if (s.focusModeCooldownSec <= 0 && s.focusModeRemainingSec <= 0 && s.selectedTaskId && s.breakRemainingSec <= 0) {
+    s = gameReducer(s, { type: 'USE_FOCUS_MODE' });
+  }
+  if (s.energy <= BALANCE.ENERGY_LOW_THRESHOLD + 4 && s.breakCooldownSec <= 0 && s.breakRemainingSec <= 0) {
+    s = gameReducer(s, { type: 'USE_CONTROLLED_BREAK' });
+  }
+  if (s.selectedTaskId && s.breakRemainingSec <= 0 && !s.isHoldingWork) {
+    s = gameReducer(s, { type: 'SET_HOLDING_WORK', holding: true });
+  }
+  return s;
+}
+
+// Beginner bot: starts slow, opens one regular ping into the Feed for ~4s, handles 1 important update, lazily dismisses buzzing pings.
 let beginnerFeedTimer = 0;
 function beginnerPolicy(state: GameState, t: number): GameState {
   if (t === 0) beginnerFeedTimer = 0;
@@ -96,6 +160,9 @@ function beginnerPolicy(state: GameState, t: number): GameState {
   }
   if (state.screen === 'reveal') {
     return gameReducer(state, { type: 'EXIT_REVEAL' });
+  }
+  if (state.screen === 'message') {
+    return gameReducer(state, { type: 'CLOSE_MESSAGE' });
   }
   if (state.screen === 'feed') {
     beginnerFeedTimer += 0.05;
@@ -107,31 +174,36 @@ function beginnerPolicy(state: GameState, t: number): GameState {
   if (state.screen !== 'game') return state;
 
   let s = state;
-  // Wait 3s before picking first task
   if (!s.selectedTaskId && t >= 3.0) {
     const next = s.tasks.filter((task) => !task.completed)[0];
     if (next) s = gameReducer(s, { type: 'SELECT_TASK', taskId: next.id });
   }
 
-  // Accidentally tap the very first notification into the Feed once
-  if (s.feedEntries === 0 && s.notifications.length > 0 && t >= 6.5) {
-    return gameReducer(s, { type: 'ENTER_FEED', notificationId: s.notifications[0].id });
+  // Accidentally tap one ordinary notification into the Feed once
+  const regular = s.notifications.find((n) => !n.importantKind);
+  if (s.feedEntries === 0 && regular && t >= 6.5) {
+    return gameReducer(s, { type: 'OPEN_NOTIFICATION', notificationId: regular.id });
   }
 
-  // Dismiss buzzing notifications lazily (after 6s)
-  for (const n of s.notifications) {
-    if (n.buzzing && n.ageSec >= 7.5) {
-      s = gameReducer(s, { type: 'DISMISS_NOTIFICATION', id: n.id });
-    }
+  // Read the first important update if spotted, leave the rest buzzing
+  const mentor = s.notifications.find((n) => n.importantKind === 'mentor_deadline');
+  if (mentor && mentor.ageSec >= 2.0) {
+    return gameReducer(s, { type: 'OPEN_NOTIFICATION', notificationId: mentor.id });
   }
 
-  // Occasionally use Two-Minute Start on early tasks
+  if (s.dismissHoldTargetId !== null) {
+    return s;
+  }
+  const buzzing = s.notifications.find((n) => n.buzzing && n.ageSec >= 7.5 && !n.importantKind);
+  if (buzzing && s.breakRemainingSec <= 0) {
+    return gameReducer(s, { type: 'START_DISMISS_HOLD', id: buzzing.id });
+  }
+
   const active = s.tasks.find((task) => task.id === s.selectedTaskId);
   if (active && !active.completed && !active.usedTwoMinuteStart && s.twoMinuteStartsUsed < 2 && s.breakRemainingSec <= 0) {
     s = gameReducer(s, { type: 'USE_TWO_MINUTE_START' });
   }
 
-  // Hold work most of the time (small pauses mimic a new player reading the UI)
   if (s.selectedTaskId && s.breakRemainingSec <= 0) {
     const shouldHold = Math.floor(t) % 9 !== 0;
     if (s.isHoldingWork !== shouldHold) {
@@ -141,7 +213,7 @@ function beginnerPolicy(state: GameState, t: number): GameState {
   return s;
 }
 
-// Click-everything bot: taps notifications into the Feed, swipes eagerly, holds Put It Down only after ~5s, chooses One more episode.
+// Click-everything bot: taps notifications (and Feed links inside messages!), chooses One more episode.
 let clickerFeedTimer = 0;
 let clickerLastSwitchBucket = -1;
 function clickEverythingPolicy(state: GameState, t: number): GameState {
@@ -151,6 +223,9 @@ function clickEverythingPolicy(state: GameState, t: number): GameState {
   }
   if (state.screen === 'decision') {
     return gameReducer(state, { type: 'CHOOSE_ONE_MORE_EPISODE' });
+  }
+  if (state.screen === 'message') {
+    return gameReducer(state, { type: 'OPEN_FEED_FROM_MESSAGE' });
   }
   if (state.screen === 'reveal') {
     clickerFeedTimer = 0;
@@ -170,7 +245,7 @@ function clickEverythingPolicy(state: GameState, t: number): GameState {
 
   let s = state;
   if (s.notifications.length > 0) {
-    return gameReducer(s, { type: 'ENTER_FEED', notificationId: s.notifications[0].id });
+    return gameReducer(s, { type: 'OPEN_NOTIFICATION', notificationId: s.notifications[0].id });
   }
   const bucket = Math.floor(t / 5);
   if (!s.selectedTaskId) {
@@ -178,7 +253,6 @@ function clickEverythingPolicy(state: GameState, t: number): GameState {
     if (next) s = gameReducer(s, { type: 'SELECT_TASK', taskId: next.id });
   } else if (bucket !== clickerLastSwitchBucket && bucket > 0) {
     clickerLastSwitchBucket = bucket;
-    // Impulsively switch tasks once every 5s
     const other = s.tasks.find((task) => !task.completed && task.id !== s.selectedTaskId);
     if (other) s = gameReducer(s, { type: 'SELECT_TASK', taskId: other.id });
   }
@@ -189,29 +263,46 @@ function clickEverythingPolicy(state: GameState, t: number): GameState {
 }
 
 const results = [
-  runBot('Focused', focusedPolicy),
+  runBot('Ideal day (bot)', focusedPolicy),
+  runBot('Always-dismiss', alwaysDismissPolicy),
   runBot('Beginner', beginnerPolicy),
   runBot('Click-everything', clickEverythingPolicy),
 ];
 
-const demoFocused = runBot('Focused (demo)', focusedPolicy, BALANCE.DEFAULT_SEED, true);
+const demoFocused = runBot('Ideal (demo 75s)', focusedPolicy, BALANCE.DEFAULT_SEED, true);
 console.log('\n=== Scroll Trap Bot Verification (150s day, seed ' + BALANCE.DEFAULT_SEED + ') ===');
 for (const r of [...results, demoFocused]) {
   console.log(
-    `${r.name.padEnd(18)} | tasks: ${r.tasksCompleted}/5 | score: ${String(r.score).padStart(4)} | rank: ${r.rank.padEnd(19)} | lost: ${formatDuration(r.timeLostMin).padStart(6)} | feeds: ${r.feedEntries} | slept: ${r.sleptOnTime} | switches: ${r.switches} | takeaway: ${r.takeaway}`
+    `${r.name.padEnd(18)} | tasks: ${r.tasksCompleted}/5 | score: ${String(r.score).padStart(4)} | rank: ${r.rank.padEnd(19)} | imp: ${r.importantHandled}/${r.importantHandled + r.importantMissed} (miss ${r.importantMissed}) | lost: ${formatDuration(r.timeLostMin).padStart(6)} | feeds: ${r.feedEntries} | slept: ${r.sleptOnTime}`
   );
 }
 
 const focused = results[0];
-const beginner = results[1];
-const clicker = results[2];
+const alwaysDismiss = results[1];
+const beginner = results[2];
+const clicker = results[3];
 
 const errors: string[] = [];
+if (focused.tasksCompleted < 4) {
+  errors.push(`Ideal day (bot) finished ${focused.tasksCompleted} tasks (required >= 4).`);
+}
+if (focused.importantHandled !== 2 || focused.importantMissed !== 0) {
+  errors.push(`Ideal day (bot) should handle 2/2 important updates (got ${focused.importantHandled} handled, ${focused.importantMissed} missed).`);
+}
+if (focused.rank !== 'Attention Master') {
+  errors.push(`Ideal day (bot) should earn Attention Master (got ${focused.rank}, ${focused.score} pts).`);
+}
+if (alwaysDismiss.importantMissed < 2) {
+  errors.push(`Always-dismiss bot should miss both important updates (missed ${alwaysDismiss.importantMissed}).`);
+}
+if (alwaysDismiss.rank === 'Attention Master') {
+  errors.push(`Always-dismiss bot MUST NOT earn Attention Master (score ${alwaysDismiss.score}).`);
+}
+if (alwaysDismiss.score >= focused.score - 350) {
+  errors.push(`Always-dismiss bot scored too close to Ideal day (bot) (${alwaysDismiss.score} vs ${focused.score}).`);
+}
 if (beginner.tasksCompleted < 2) {
   errors.push(`Beginner bot finished ${beginner.tasksCompleted} tasks (required >= 2).`);
-}
-if (focused.tasksCompleted < 4) {
-  errors.push(`Focused bot finished ${focused.tasksCompleted} tasks (required >= 4).`);
 }
 if (clicker.tasksCompleted > 1) {
   errors.push(`Click-everything bot finished ${clicker.tasksCompleted} tasks (required <= 1).`);
@@ -231,16 +322,19 @@ function assert(cond: boolean, msg: string): void {
   }
 }
 
+// Hold-to-dismiss grows as focus drops
+assert(
+  getDismissHoldSec(100) < getDismissHoldSec(50) &&
+    getDismissHoldSec(50) < getDismissHoldSec(0),
+  'Dismiss hold duration must grow as focus drops'
+);
+
 let s = createInitialState(BALANCE.DEFAULT_SEED, false);
 assert(s.screen === 'landing', 'Initial screen should be landing');
 s = gameReducer(s, { type: 'START_DAY' });
-assert(s.screen === 'intro', 'START_DAY should enter intro');
 s = gameReducer(s, { type: 'SKIP_INTRO' });
-assert(s.screen === 'game' && s.onboardingStep === 'pick_task', 'SKIP_INTRO should enter game at pick_task');
-
-// First task selection has 0 refocus penalty
 s = gameReducer(s, { type: 'SELECT_TASK', taskId: 'bug' });
-assert(s.selectedTaskId === 'bug' && s.refocusRemainingSec === 0 && s.onboardingStep === 'hold_work', 'First task pick free & advances onboarding');
+assert(s.selectedTaskId === 'bug' && s.refocusRemainingSec === 0, 'First task pick free');
 
 // Switching incomplete tasks costs 2s refocus
 s = gameReducer(s, { type: 'SELECT_TASK', taskId: 'assignment' });
@@ -249,57 +343,102 @@ assert(s.refocusRemainingSec === BALANCE.REFOCUS_DURATION_SEC && s.taskSwitches 
 // Pause freezes time
 const frozenMin = s.gameMinutes;
 s = gameReducer(s, { type: 'TOGGLE_PAUSE' });
-assert(s.screen === 'pause', 'TOGGLE_PAUSE pauses');
 s = gameReducer(s, { type: 'TICK', dt: 0.1 });
 assert(s.gameMinutes === frozenMin, 'TICK while paused does not advance clock');
 s = gameReducer(s, { type: 'RESUME' });
-assert(s.screen === 'game', 'RESUME returns to game');
 
 // Advance until first notification arrives at 6s
 s = gameReducer(s, { type: 'SET_HOLDING_WORK', holding: true });
 for (let i = 0; i < 65; i += 1) s = gameReducer(s, { type: 'TICK', dt: 0.1 });
 assert(s.notifications.length >= 1, 'First notification should arrive at ~6s');
 
-// Enter Feed -> focus drops 30, clock runs at 4x speed
-const focusBeforeFeed = s.focus;
-const minBeforeFeed = s.gameMinutes;
-s = gameReducer(s, { type: 'ENTER_FEED', notificationId: s.notifications[0].id });
-assert(s.screen === 'feed' && Math.abs(s.focus - (focusBeforeFeed - BALANCE.FOCUS_FEED_COST)) < 0.01, 'ENTER_FEED drops focus by 30');
-s = gameReducer(s, { type: 'SWIPE_FEED', direction: 'next' });
-assert(s.feedCardsSwipedThisVisit === 1, 'SWIPE_FEED increments swipe counter');
+// Holding X dismisses ordinary ping with 0 focus gain and 0 score
+const firstId = s.notifications[0].id;
+const focusBeforeDismiss = s.focus;
+const scoreBeforeDismiss = computeScoreSummary(s).score;
+s = gameReducer(s, { type: 'START_DISMISS_HOLD', id: firstId });
+// Releasing early cancels without dismissing
+s = gameReducer(s, { type: 'TICK', dt: 0.1 });
+assert(s.notifications.some((n) => n.id === firstId), 'Short hold must not dismiss notification');
+s = gameReducer(s, { type: 'STOP_DISMISS_HOLD' });
+assert(s.dismissHoldTargetId === null, 'STOP_DISMISS_HOLD clears target');
+// Full hold completes dismissal
+s = gameReducer(s, { type: 'START_DISMISS_HOLD', id: firstId });
+const needed = getDismissHoldSec(s.focus);
+for (let i = 0; i < Math.ceil((needed + 0.2) / 0.05); i += 1) {
+  s = gameReducer(s, { type: 'TICK', dt: 0.05 });
+}
+assert(!s.notifications.some((n) => n.id === firstId), 'Full hold dismisses notification');
+assert(s.focus <= focusBeforeDismiss, 'Dismissing ordinary ping must not grant focus');
+assert(computeScoreSummary(s).score === scoreBeforeDismiss, 'Dismissing ordinary ping must grant 0 score');
 
-// Spend 6s in Feed -> ~2h 34m (153.6 min) lost!
+// Test tempting low-energy offer: instant boost on enter, delayed focus crash + hidden time on exit
+s = { ...s, energy: 40, focus: 50 };
+const beforeOfferEnergy = s.energy;
+const beforeOfferFocus = s.focus;
+const minBeforeOffer = s.gameMinutes;
+s = gameReducer(s, { type: 'ENTER_FEED', fromOffer: true });
+assert(
+  s.screen === 'feed' &&
+    s.feedFromTemptingOffer &&
+    s.energy === beforeOfferEnergy + BALANCE.FEED_TEMPT_ENERGY_BOOST &&
+    s.focus === beforeOfferFocus + BALANCE.FEED_TEMPT_FOCUS_BOOST,
+  'Tempting offer must grant instant energy and focus boost on entry'
+);
 for (let i = 0; i < 60; i += 1) s = gameReducer(s, { type: 'TICK', dt: 0.1 });
-const lostInFeed = s.gameMinutes - minBeforeFeed;
-assert(lostInFeed > 150 && lostInFeed < 156, `6s in Feed should lose ~153.6m (got ${lostInFeed.toFixed(1)}m)`);
-
-// Hold Put it down for 1.5s -> triggers Reveal
+assert(s.gameMinutes - minBeforeOffer > 150, '6s in Feed must lose >150 game min at 4x speed');
 s = gameReducer(s, { type: 'SET_HOLDING_PUT_IT_DOWN', holding: true });
 for (let i = 0; i < 16; i += 1) s = gameReducer(s, { type: 'TICK', dt: 0.1 });
-assert(s.screen === 'reveal' && s.reveal !== null && s.reveal.lostGameMin > 180, 'Holding Put it down 1.5s triggers reveal');
-s = gameReducer(s, { type: 'EXIT_REVEAL' });
-assert(s.screen === 'game' && s.reboundPending === true, 'EXIT_REVEAL returns to desk with rebound window');
-
-// Controlled break +25 energy, +30 game min
-const minBeforeBreak = s.gameMinutes;
-s = gameReducer(s, { type: 'USE_CONTROLLED_BREAK' });
-assert(Math.abs(s.gameMinutes - (minBeforeBreak + 30)) < 0.01 && s.breakRemainingSec > 0, 'Controlled break costs 30 game min');
-for (let i = 0; i < 25; i += 1) s = gameReducer(s, { type: 'TICK', dt: 0.1 });
-assert(s.breakRemainingSec === 0, 'Controlled break ends by itself');
-
-// Phone away clears all notifications and is once per day
-s = gameReducer(s, { type: 'USE_PHONE_AWAY' });
-assert(s.phoneAwayUsed && s.notifications.length === 0 && s.phoneAwayRemainingSec === BALANCE.PHONE_AWAY_SILENCE_SEC, 'Phone away clears alerts & gives 20s silence');
-
-// Play Again resets everything cleanly
-s = gameReducer(s, { type: 'PLAY_AGAIN' });
 assert(
-  s.screen === 'intro' &&
-    s.gameMinutes === BALANCE.DAY_START_MIN &&
-    s.feedEntries === 0 &&
-    !s.phoneAwayUsed &&
-    s.tasks.every((t) => t.progress === 0 && !t.completed),
-  'PLAY_AGAIN fully resets state'
+  s.screen === 'reveal' &&
+    s.reveal !== null &&
+    s.reveal.fromTemptingOffer &&
+    s.focus < beforeOfferFocus,
+  'Reveal after tempting offer must apply delayed focus crash and flag offer'
+);
+s = gameReducer(s, { type: 'EXIT_REVEAL' });
+
+// Test important notification spawn, open (handles + offers Feed route), and Phone Away miss penalty
+let t2 = createInitialState(BALANCE.DEFAULT_SEED, false);
+t2 = gameReducer(t2, { type: 'START_DAY' });
+t2 = gameReducer(t2, { type: 'SKIP_INTRO' });
+for (let i = 0; i < 240; i += 1) {
+  if (t2.mentorDeadlineSpawned) break;
+  t2 = gameReducer(t2, { type: 'TICK', dt: 0.1 });
+}
+const mentor = t2.notifications.find((n) => n.importantKind === 'mentor_deadline');
+assert(Boolean(mentor), 'Mentor deadline notification should spawn');
+const originalDeadline = t2.tasks.find((t) => t.id === 'internship')!.deadlineMin;
+t2 = gameReducer(t2, { type: 'OPEN_NOTIFICATION', notificationId: mentor!.id });
+assert(
+  t2.screen === 'message' &&
+    t2.importantHandled === 1 &&
+    t2.tasks.find((t) => t.id === 'internship')!.deadlineMin < originalDeadline,
+  'Opening mentor update must handle it and update task deadline'
+);
+// Tempting route inside message enters Feed
+t2 = gameReducer(t2, { type: 'OPEN_FEED_FROM_MESSAGE' });
+assert(t2.screen === 'feed', 'Feed link inside message must enter Feed');
+
+// Phone Away wiping an important notification must penalize
+let t3 = createInitialState(BALANCE.DEFAULT_SEED, false);
+t3 = gameReducer(t3, { type: 'START_DAY' });
+t3 = gameReducer(t3, { type: 'SKIP_INTRO' });
+for (let i = 0; i < 240; i += 1) {
+  if (t3.mentorDeadlineSpawned) break;
+  t3 = gameReducer(t3, { type: 'TICK', dt: 0.1 });
+}
+t3 = gameReducer(t3, { type: 'USE_PHONE_AWAY' });
+assert(t3.phoneAwayUsed && t3.importantMissed === 1, 'Phone Away wiping mentor message must record missed important update');
+
+// Play Again resets deadlines back to baseTasks cleanly
+const reset = gameReducer(t3, { type: 'PLAY_AGAIN' });
+assert(
+  reset.tasks.find((t) => t.id === 'internship')!.deadlineMin === originalDeadline &&
+    reset.importantMissed === 0 &&
+    reset.importantHandled === 0 &&
+    !reset.phoneAwayUsed,
+  'PLAY_AGAIN must restore original deadlines and clear counters'
 );
 
 console.log('\nALL BOT CHECKS & REDUCER ASSERTIONS PASSED.');

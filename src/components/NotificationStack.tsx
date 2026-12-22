@@ -1,11 +1,18 @@
 import { Bell, Flame, MessageCircle, PlayCircle, ShoppingBag, Sparkles, Tv, X } from 'lucide-react';
+import { BALANCE } from '../config/balance';
+import { getDismissHoldSec, isTemptingState } from '../game/selectors';
 import type { NotificationItem } from '../game/types';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
 interface NotificationStackProps {
   notifications: NotificationItem[];
-  onDismiss: (id: number) => void;
-  onEnterFeed: (id: number) => void;
+  focus: number;
+  energy: number;
+  dismissHoldTargetId: number | null;
+  dismissHoldSec: number;
+  onStartDismissHold: (id: number) => void;
+  onStopDismissHold: () => void;
+  onOpenNotification: (id: number) => void;
 }
 
 function NotifIcon({ category }: { category: NotificationItem['category'] }) {
@@ -30,12 +37,20 @@ function NotifIcon({ category }: { category: NotificationItem['category'] }) {
 
 export function NotificationStack({
   notifications,
-  onDismiss,
-  onEnterFeed,
+  focus,
+  energy,
+  dismissHoldTargetId,
+  dismissHoldSec,
+  onStartDismissHold,
+  onStopDismissHold,
+  onOpenNotification,
 }: NotificationStackProps) {
   const reducedMotion = useReducedMotion();
 
   if (notifications.length === 0) return null;
+
+  const holdRequiredSec = getDismissHoldSec(focus);
+  const temptingNow = isTemptingState(energy, focus);
 
   return (
     <div
@@ -55,6 +70,13 @@ export function NotificationStack({
             ? 'anim-notif-shake'
             : '';
 
+        const isHoldingThis = dismissHoldTargetId === notif.id;
+        const holdPct = isHoldingThis ? Math.min(100, (dismissHoldSec / holdRequiredSec) * 100) : 0;
+
+        // NOTE: Important notifications intentionally share the EXACT same visual chrome
+        // as regular alerts so players must actually read before dismissing.
+        const showOfferCopy = Boolean(notif.isTemptingOffer || (temptingNow && !notif.importantKind));
+
         return (
           <div
             key={notif.id}
@@ -68,7 +90,7 @@ export function NotificationStack({
           >
             <button
               type="button"
-              onClick={() => onEnterFeed(notif.id)}
+              onClick={() => onOpenNotification(notif.id)}
               className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left transition hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-rose-400"
             >
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900/90 border border-slate-700/70">
@@ -86,19 +108,40 @@ export function NotificationStack({
                   )}
                 </div>
                 <p className="truncate text-[11px] text-slate-300">{notif.body}</p>
-                <span className="mt-0.5 inline-block text-[10px] font-semibold text-rose-300">
-                  &ldquo;Just 5 min&rdquo; →
+                <span className="mt-0.5 inline-block text-[10px] font-semibold text-amber-200">
+                  {showOfferCopy
+                    ? `Quick break? +${BALANCE.FEED_TEMPT_ENERGY_BOOST} energy, +${BALANCE.FEED_TEMPT_FOCUS_BOOST} focus →`
+                    : 'Open · Just 5 min →'}
                 </span>
               </div>
             </button>
 
             <button
               type="button"
-              onClick={() => onDismiss(notif.id)}
-              aria-label={`Dismiss ${notif.title}`}
-              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center border-l border-slate-700/60 bg-slate-900/50 text-slate-300 transition hover:bg-emerald-500/20 hover:text-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-emerald-400"
+              onPointerDown={() => onStartDismissHold(notif.id)}
+              onPointerUp={onStopDismissHold}
+              onPointerLeave={onStopDismissHold}
+              onPointerCancel={onStopDismissHold}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.repeat) onStartDismissHold(notif.id);
+              }}
+              onKeyUp={(e) => {
+                if (e.key === 'Enter') onStopDismissHold();
+              }}
+              onBlur={onStopDismissHold}
+              onContextMenu={(e) => e.preventDefault()}
+              aria-label={`Hold ${holdRequiredSec.toFixed(1)}s to dismiss ${notif.title}`}
+              className="hold-button relative flex min-h-[44px] min-w-[48px] shrink-0 flex-col items-center justify-center overflow-hidden border-l border-slate-700/60 bg-slate-900/60 px-1 text-slate-300 transition hover:bg-emerald-500/15 hover:text-emerald-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-emerald-400"
             >
-              <X className="h-5 w-5" />
+              <span
+                aria-hidden="true"
+                style={{ height: `${holdPct}%` }}
+                className="absolute inset-x-0 bottom-0 bg-emerald-400/45 transition-[height] duration-75"
+              />
+              <X className="relative z-10 h-4 w-4" />
+              <span className="relative z-10 font-mono text-[9px] font-bold leading-none text-slate-300">
+                {holdRequiredSec.toFixed(1)}s
+              </span>
             </button>
           </div>
         );

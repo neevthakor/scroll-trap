@@ -76,8 +76,7 @@
   .report header { grid-column: 1; grid-row: 1 }
   .report section:first-of-type { grid-column: 1; grid-row: 2 }
   .report section.grid { grid-column: 1; grid-row: 3 }
-  .report .earnings { grid-column: 2; grid-row: 1; padding: 21px }
-  .report > section:last-of-type { grid-column: 2; grid-row: 2; align-content: center }
+  .report > section:last-of-type { grid-column: 2; grid-row: 1 / span 2; align-content: center }
   .report > div:last-child { grid-column: 2; grid-row: 3; align-self: center }
   .report .text-xs { font-size: 14px }
 }

@@ -1,34 +1,40 @@
-import { CircleHelp, Play, Settings, Trophy, X } from 'lucide-react';
+import { CircleHelp, Clock, Play, Settings, Trophy, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { SoundToggle } from './SoundToggle';
-import { useHomeProgress } from './Progress';
-import type { Progress } from '../game/progress';
 import { Dialog } from './Dialog';
 
 interface LandingScreenProps {
   bestScore: number;
   muted: boolean;
+  demoMode: boolean;
   onStart: () => void;
   onOpenHowToPlay: () => void;
   onToggleMute: () => void;
   settings: ReactNode;
-  progress: Progress;
-  update: (p: Progress) => void;
   scenario?: ReactNode;
 }
 
 export function LandingScreen({
-  bestScore, muted, onStart, onOpenHowToPlay, onToggleMute,
-  settings, progress, update, scenario
+  bestScore,
+  muted,
+  demoMode,
+  onStart,
+  onOpenHowToPlay,
+  onToggleMute,
+  settings,
+  scenario,
 }: LandingScreenProps) {
-  const { status, menu, daily, modal } = useHomeProgress(progress, update, bestScore);
   const [open, setOpen] = useState(false);
   return (
     <main className="home">
       <header className="bar">
-        <div className="flex items-center gap-2">{status}</div>
+        <div className="flex items-center gap-2">
+          <span className="stat" aria-label={demoMode ? 'Demo mode 75 seconds' : 'One day 8 AM to midnight'}>
+            <Clock size={18} className="text-time" />
+            <span className="extended">{demoMode ? 'Demo · 75s' : '8 AM – 12 AM'}</span>
+          </span>
+        </div>
         <div className="menu">
-          {menu}
           <SoundToggle muted={muted} onToggle={onToggleMute} compact />
           <button aria-label="Settings" onClick={() => setOpen(true)}><Settings /></button>
         </div>
@@ -47,10 +53,8 @@ export function LandingScreen({
         </div>
       </section>
       <footer>
-        {daily}
         <span className="best"><Trophy size={17}/>Best score <b>{bestScore}</b></span>
       </footer>
-      {modal}
       {open && <Dialog title="Settings" onClose={() => setOpen(false)}>
         <header><h2>Settings</h2><button aria-label="Close settings" onClick={() => setOpen(false)}><X/></button></header>
         {settings}

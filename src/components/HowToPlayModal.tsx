@@ -1,4 +1,4 @@
-import { X, Hand, Smartphone, Zap, Shield, Coffee, PhoneOff, Clock } from 'lucide-react';
+import { X, Hand, Smartphone, Zap, Shield, Coffee, PhoneOff, Clock, MailCheck } from 'lucide-react';
 import { useEffect } from 'react';
 
 interface HowToPlayModalProps {
@@ -51,9 +51,15 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
             </span>
           </li>
           <li className="flex items-start gap-3">
+            <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-focus" />
+            <span>
+              <strong className="text-slate-100">Read before dismissing:</strong> two important messages look like ordinary alerts. Blindly holding <kbd className="rounded bg-slate-800 px-1 text-xs">X</kbd> or using Phone Away misses them and adds rework. Opening one handles it—but watch the tempting Feed link inside.
+            </span>
+          </li>
+          <li className="flex items-start gap-3">
             <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-coral" />
             <span>
-              <strong className="text-slate-100">Dismiss alerts (X)</strong> before they buzz and drain focus. Tapping &ldquo;Just 5 min&rdquo; opens the Feed, hides the clock, and runs the day at <strong className="text-coral">4× speed</strong>.
+              <strong className="text-slate-100">Hold × (or X) to dismiss</strong> ordinary pings—dismissing scores 0 points and takes longer as focus drops. When tired, &ldquo;Quick break? Just 5 min&rdquo; gives instant relief, then hides the clock at <strong className="text-coral">4× speed</strong>.
             </span>
           </li>
           <li className="flex items-start gap-3">

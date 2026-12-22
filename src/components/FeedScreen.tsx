@@ -24,6 +24,8 @@ interface FeedScreenProps {
   cardsSwiped: number;
   putItDownHoldSec: number;
   isHoldingPutItDown: boolean;
+  energyBoostGiven: number;
+  focusBoostGiven: number;
   onSwipe: (direction: 'next' | 'prev') => void;
   onHoldPutItDownChange: (holding: boolean) => void;
   onPause: () => void;
@@ -60,6 +62,8 @@ export function FeedScreen({
   cardsSwiped,
   putItDownHoldSec,
   isHoldingPutItDown,
+  energyBoostGiven,
+  focusBoostGiven,
   onSwipe,
   onHoldPutItDownChange,
   onPause,
@@ -158,8 +162,15 @@ export function FeedScreen({
 
       {/* Minimal top-right pause button so touch users can always pause */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between p-3">
-        <div className="rounded-full bg-black/35 px-3 py-1 text-[11px] font-semibold tracking-wider text-white/85 backdrop-blur-md">
-          FOR YOU
+        <div className="flex items-center gap-2">
+          <div className="rounded-full bg-black/35 px-3 py-1 text-[11px] font-semibold tracking-wider text-white/85 backdrop-blur-md">
+            FOR YOU
+          </div>
+          {energyBoostGiven > 0 && cardsSwiped < 2 && (
+            <div className="rounded-full bg-emerald-400/90 px-2.5 py-1 text-[10px] font-extrabold text-slate-950 shadow">
+              +{energyBoostGiven} energy · +{focusBoostGiven} focus
+            </div>
+          )}
         </div>
         <button
           type="button"

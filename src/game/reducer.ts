@@ -1,10 +1,24 @@
 import { BALANCE, TASK_DEFINITIONS, type TaskId, type TaskDefinition } from '../config/balance';
-import { getTemplatesForBand, REBOUND_NOTIFICATION_TEMPLATES } from '../data/notifications';
+import {
+  getTemplatesForBand,
+  IMPORTANT_NOTIFICATION_TEMPLATES,
+  REBOUND_NOTIFICATION_TEMPLATES,
+  TEMPTING_OFFER_TEMPLATES,
+} from '../data/notifications';
 import { nextRandom, pickRandomIndex } from './rng';
-import { getDayBand, getGameMinPerSec, getWorkSpeedMultiplier } from './selectors';
+import {
+  formatClock,
+  getDayBand,
+  getDismissHoldSec,
+  getGameMinPerSec,
+  getWorkSpeedMultiplier,
+  isTemptingState,
+} from './selectors';
 import type {
+  ActiveMessageData,
   GameAction,
   GameState,
+  ImportantKind,
   NotificationItem,
   SoundCue,
   TaskState,
@@ -86,6 +100,11 @@ function scheduleNextNotification(
   };
 }
 
+function formatShortHour(min: number): string {
+  const raw = formatClock(min);
+  return raw.replace(':00 ', ' ');
+}
+
 function updateMissedDeadlines(tasks: TaskState[], gameMinutes: number): TaskState[] {
   let changed = false;
   const next = tasks.map((t) => {
@@ -105,20 +124,205 @@ function getNextIncompleteTaskId(tasks: TaskState[], excludeId?: TaskId | null):
   return upcoming[0]?.id ?? null;
 }
 
+function insertNotification(
+  current: NotificationItem[],
+  notif: NotificationItem
+): NotificationItem[] {
+  if (current.length < BALANCE.MAX_NOTIFICATIONS) {
+    return [...current, notif];
+  }
+  // Never evict an unread important notification when capping at 3
+  const evictIndex = current.findIndex((n) => !n.importantKind);
+  if (evictIndex >= 0) {
+    return [...current.filter((_, idx) => idx !== evictIndex), notif];
+  }
+  return [...current.slice(1), notif];
+}
+
+function applyMissedImportantPenalty(
+  state: GameState,
+  notif: NotificationItem
+): { state: GameState; label: string } {
+  const kind = notif.importantKind;
+  if (!kind) return { state, label: '' };
+
+  const targetId = notif.targetTaskId ?? (kind === 'mentor_deadline' ? 'internship' : 'assignment');
+  let label = notif.title;
+  const tasks = state.tasks.map((t) => {
+    if (t.id !== targetId) return t;
+    if (kind === 'mentor_deadline') {
+      const shiftedMin = Math.max(
+        Math.min(t.deadlineMin, state.gameMinutes + 60),
+        t.deadlineMin - BALANCE.IMPORTANT_DEADLINE_SHIFT_MIN
+      );
+      label = `${t.title} moved to ${formatShortHour(shiftedMin)} + rework`;
+      if (t.completed) {
+        return { ...t, deadlineMin: shiftedMin, deadlineLabel: formatShortHour(shiftedMin) };
+      }
+      const nextProgress = Math.max(0, t.progress - BALANCE.IMPORTANT_MISSED_PROGRESS_PENALTY);
+      const extraWork = t.progress < BALANCE.IMPORTANT_MISSED_PROGRESS_PENALTY ? BALANCE.IMPORTANT_MISSED_EXTRA_WORK_SEC : 0;
+      return {
+        ...t,
+        deadlineMin: shiftedMin,
+        deadlineLabel: formatShortHour(shiftedMin),
+        progress: nextProgress,
+        workSeconds: t.workSeconds + extraWork,
+        missed: state.gameMinutes > shiftedMin,
+      };
+    } else {
+      label = `${t.title} checklist missed (+rework)`;
+      if (t.completed) return t;
+      const nextProgress = Math.max(0, t.progress - BALANCE.IMPORTANT_MISSED_PROGRESS_PENALTY);
+      const extraWork = t.progress < BALANCE.IMPORTANT_MISSED_PROGRESS_PENALTY ? BALANCE.IMPORTANT_MISSED_EXTRA_WORK_SEC : 0;
+      return {
+        ...t,
+        progress: nextProgress,
+        workSeconds: t.workSeconds + extraWork,
+      };
+    }
+  });
+
+  const nextState: GameState = {
+    ...state,
+    tasks,
+    focus: clamp(
+      state.focus - BALANCE.FOCUS_IMPORTANT_MISSED_COST,
+      BALANCE.FOCUS_MIN,
+      BALANCE.FOCUS_MAX
+    ),
+    importantMissed: state.importantMissed + 1,
+    importantMissedReasons: [...state.importantMissedReasons, label],
+  };
+
+  return { state: nextState, label };
+}
+
+function openImportantMessage(state: GameState, notif: NotificationItem): GameState {
+  const kind = notif.importantKind as ImportantKind;
+  const template = IMPORTANT_NOTIFICATION_TEMPLATES[kind];
+  const targetId = notif.targetTaskId ?? template.targetTaskId;
+  const remainingNotifs = state.notifications.filter((n) => n.id !== notif.id);
+
+  let outcomeText = 'Handled with no penalty.';
+  let nextTasks = state.tasks;
+
+  if (kind === 'mentor_deadline') {
+    nextTasks = state.tasks.map((t) => {
+      if (t.id !== targetId) return t;
+      const shiftedMin = Math.max(
+        Math.min(t.deadlineMin, state.gameMinutes + 60),
+        t.deadlineMin - BALANCE.IMPORTANT_DEADLINE_SHIFT_MIN
+      );
+      const newLabel = formatShortHour(shiftedMin);
+      outcomeText = `${t.title} deadline updated to ${newLabel}. Because you read this early, you avoided rework.`;
+      return {
+        ...t,
+        deadlineMin: shiftedMin,
+        deadlineLabel: newLabel,
+        missed: !t.completed && state.gameMinutes > shiftedMin,
+      };
+    });
+  } else {
+    nextTasks = state.tasks.map((t) => {
+      if (t.id !== targetId) return t;
+      if (t.completed) {
+        outcomeText = `${t.title} already covers the updated checklist.`;
+        return t;
+      }
+      const boosted = Math.min(0.99, t.progress + BALANCE.IMPORTANT_RUBRIC_HANDLED_BOOST);
+      outcomeText = `Checklist noted for ${t.title} (+${Math.round(BALANCE.IMPORTANT_RUBRIC_HANDLED_BOOST * 100)}% clarity, no rework).`;
+      return { ...t, progress: boosted };
+    });
+  }
+
+  const activeMessage: ActiveMessageData = {
+    kind,
+    title: notif.title,
+    body: notif.body,
+    outcomeText,
+    feedCtaTitle: template.feedCtaTitle,
+    feedCtaSubtitle: template.feedCtaSubtitle,
+  };
+
+  return withCue(
+    {
+      ...state,
+      screen: 'message',
+      previousScreen: 'message',
+      isHoldingWork: false,
+      dismissHoldTargetId: null,
+      dismissHoldSec: 0,
+      notifications: remainingNotifs,
+      tasks: nextTasks,
+      importantHandled: state.importantHandled + 1,
+      activeMessage,
+      onboardingStep: state.onboardingStep === 'dismiss_notif' ? 'done' : state.onboardingStep,
+    },
+    { type: 'click' }
+  );
+}
+
+function finalizeDismissNotification(state: GameState, targetId: number): GameState {
+  const targetIndex = state.notifications.findIndex((n) => n.id === targetId);
+  if (targetIndex < 0) {
+    return { ...state, dismissHoldTargetId: null, dismissHoldSec: 0 };
+  }
+  const target = state.notifications[targetIndex];
+  const nextNotifications = state.notifications.filter((_, idx) => idx !== targetIndex);
+
+  let next: GameState = {
+    ...state,
+    notifications: nextNotifications,
+    dismissHoldTargetId: null,
+    dismissHoldSec: 0,
+    onboardingStep:
+      state.onboardingStep === 'dismiss_notif' ? 'done' : state.onboardingStep,
+  };
+
+  if (target.importantKind) {
+    const penalized = applyMissedImportantPenalty(next, target);
+    next = withToast(penalized.state, `Missed update: ${penalized.label}`, 3.0);
+    return withCue(next, { type: 'notif_buzz', id: target.id });
+  }
+
+  // Ordinary distraction dismissed: no score and no free focus gain
+  next.distractionsResisted += 1;
+  return withCue(next, { type: 'notif_dismiss' });
+}
+
 function enterFeed(
   state: GameState,
   notificationId?: number,
-  fromFinalDecision = false
+  fromFinalDecision = false,
+  explicitOffer = false
 ): GameState {
   const targetNotif =
     notificationId !== undefined
       ? state.notifications.find((n) => n.id === notificationId)
-      : state.notifications[0];
+      : undefined;
 
   const isRebound = Boolean(targetNotif?.isRebound || state.reboundWindowSec > 0);
+  const useTemptingOffer = Boolean(
+    !fromFinalDecision &&
+      (explicitOffer ||
+        targetNotif?.isTemptingOffer ||
+        isTemptingState(state.energy, state.focus))
+  );
+
   const remainingNotifs = targetNotif
     ? state.notifications.filter((n) => n.id !== targetNotif.id)
     : state.notifications;
+
+  const energyBoostGiven = useTemptingOffer ? BALANCE.FEED_TEMPT_ENERGY_BOOST : 0;
+  const focusBoostGiven = useTemptingOffer ? BALANCE.FEED_TEMPT_FOCUS_BOOST : 0;
+
+  // Tempting offer gives instant mood/energy relief now and applies the focus cost on exit
+  const nextEnergy = useTemptingOffer
+    ? clamp(state.energy + energyBoostGiven, BALANCE.ENERGY_MIN, BALANCE.ENERGY_MAX)
+    : state.energy;
+  const nextFocus = useTemptingOffer
+    ? clamp(state.focus + focusBoostGiven, BALANCE.FOCUS_MIN, BALANCE.FOCUS_MAX)
+    : clamp(state.focus - BALANCE.FOCUS_FEED_COST, BALANCE.FOCUS_MIN, BALANCE.FOCUS_MAX);
 
   const next: GameState = {
     ...state,
@@ -127,15 +331,23 @@ function enterFeed(
     isHoldingWork: false,
     isHoldingPutItDown: false,
     putItDownHoldSec: 0,
-    focus: clamp(state.focus - BALANCE.FOCUS_FEED_COST, BALANCE.FOCUS_MIN, BALANCE.FOCUS_MAX),
+    dismissHoldTargetId: null,
+    dismissHoldSec: 0,
+    activeMessage: null,
+    focus: nextFocus,
+    energy: nextEnergy,
     streak: 0,
     notifications: remainingNotifs,
     feedStartMin: state.gameMinutes,
     feedCardIndex: fromFinalDecision ? 9 : state.totalFeedCardsSwiped,
     feedCardsSwipedThisVisit: 0,
     feedFromFinalDecision: fromFinalDecision,
+    feedFromTemptingOffer: useTemptingOffer,
+    feedEnergyBoostGiven: energyBoostGiven,
+    feedFocusBoostGiven: focusBoostGiven,
     feedEntries: state.feedEntries + 1,
     feedReboundEntries: state.feedReboundEntries + (isRebound ? 1 : 0),
+    feedOfferEntries: state.feedOfferEntries + (useTemptingOffer ? 1 : 0),
     reboundPending: false,
     onboardingStep: 'done',
     justCompletedTaskId: null,
@@ -158,10 +370,16 @@ function buildRevealAndExitFeed(state: GameState): GameState {
 
   const nextDelay = Math.min(state.nextNotificationInSec, BALANCE.FEED_REBOUND_DELAY_SEC);
 
+  // Delayed focus crash if the player took the honest-looking tempting offer
+  const nextFocus = state.feedFromTemptingOffer
+    ? clamp(state.focus - BALANCE.FOCUS_FEED_COST, BALANCE.FOCUS_MIN, BALANCE.FOCUS_MAX)
+    : state.focus;
+
   const next: GameState = {
     ...state,
     screen: 'reveal',
     previousScreen: 'reveal',
+    focus: nextFocus,
     isHoldingPutItDown: false,
     putItDownHoldSec: 0,
     totalFeedGameMin: state.totalFeedGameMin + lostGameMin,
@@ -178,18 +396,53 @@ function buildRevealAndExitFeed(state: GameState): GameState {
       startBand: getDayBand(state.feedStartMin),
       endBand: getDayBand(state.gameMinutes),
       fromFinalDecision: state.feedFromFinalDecision,
+      fromTemptingOffer: state.feedFromTemptingOffer,
+      energyBoostGiven: state.feedEnergyBoostGiven,
+      focusBoostGiven: state.feedFocusBoostGiven,
     },
   };
 
   return withCue(next, { type: 'feed_reveal' });
 }
 
+function spawnImportantNotification(state: GameState, kind: ImportantKind): GameState {
+  const band = getDayBand(state.gameMinutes);
+  const template = IMPORTANT_NOTIFICATION_TEMPLATES[kind];
+  const notif: NotificationItem = {
+    id: state.nextNotificationId,
+    title: template.title,
+    body: template.body,
+    category: template.category,
+    ageSec: 0,
+    buzzing: false,
+    band,
+    isRebound: false,
+    importantKind: kind,
+    targetTaskId: template.targetTaskId,
+  };
+
+  return withCue(
+    {
+      ...state,
+      notifications: insertNotification(state.notifications, notif),
+      nextNotificationId: state.nextNotificationId + 1,
+      mentorDeadlineSpawned: kind === 'mentor_deadline' ? true : state.mentorDeadlineSpawned,
+      rubricUpdateSpawned: kind === 'rubric_update' ? true : state.rubricUpdateSpawned,
+      firstNotificationSpawned: true,
+    },
+    { type: 'notif_spawn', band, id: notif.id }
+  );
+}
+
 function spawnNotification(state: GameState): GameState {
   const band = getDayBand(state.gameMinutes);
+  const temptingNow = isTemptingState(state.energy, state.focus);
   const pool =
     state.reboundPending && REBOUND_NOTIFICATION_TEMPLATES.length > 0
       ? REBOUND_NOTIFICATION_TEMPLATES
-      : getTemplatesForBand(band);
+      : temptingNow
+        ? TEMPTING_OFFER_TEMPLATES
+        : getTemplatesForBand(band);
 
   const { index, nextState: rng1 } = pickRandomIndex(state.rngState, pool.length);
   const template = pool[index];
@@ -203,14 +456,10 @@ function spawnNotification(state: GameState): GameState {
     buzzing: false,
     band,
     isRebound: state.reboundPending,
+    isTemptingOffer: temptingNow && !state.reboundPending,
   };
 
   const { delaySec, nextRngState: rng2 } = scheduleNextNotification(rng1, state.gameMinutes);
-
-  const nextNotifications =
-    state.notifications.length >= BALANCE.MAX_NOTIFICATIONS
-      ? [...state.notifications.slice(1), notif]
-      : [...state.notifications, notif];
 
   let onboardingStep = state.onboardingStep;
   if (!state.firstNotificationSpawned && onboardingStep === 'hold_work' && state.onboardingWorkHeldSec >= BALANCE.WORK_ONBOARDING_HOLD_SEC) {
@@ -223,7 +472,7 @@ function spawnNotification(state: GameState): GameState {
     {
       ...state,
       rngState: rng2,
-      notifications: nextNotifications,
+      notifications: insertNotification(state.notifications, notif),
       nextNotificationId: state.nextNotificationId + 1,
       nextNotificationInSec: delaySec,
       firstNotificationSpawned: true,
@@ -244,6 +493,8 @@ function finishDayByMidnight(state: GameState): GameState {
       isHoldingWork: false,
       isHoldingPutItDown: false,
       putItDownHoldSec: 0,
+      dismissHoldTargetId: null,
+      dismissHoldSec: 0,
       screen: 'results',
       previousScreen: 'results',
       endedByMidnight: true,
@@ -253,7 +504,12 @@ function finishDayByMidnight(state: GameState): GameState {
   );
 }
 
-export function createInitialState(seed: number = BALANCE.DEFAULT_SEED, demoMode = false, tasks?: readonly TaskDefinition[]): GameState {
+export function createInitialState(
+  seed: number = BALANCE.DEFAULT_SEED,
+  demoMode = false,
+  tasks?: readonly TaskDefinition[]
+): GameState {
+  const baseTasks = (tasks ?? TASK_DEFINITIONS).map((t) => ({ ...t }));
   return {
     screen: 'landing',
     previousScreen: 'landing',
@@ -271,7 +527,8 @@ export function createInitialState(seed: number = BALANCE.DEFAULT_SEED, demoMode
     streak: 0,
     longestStreak: 0,
 
-    tasks: createInitialTasks(tasks),
+    baseTasks,
+    tasks: createInitialTasks(baseTasks),
     selectedTaskId: null,
     refocusRemainingSec: 0,
     isHoldingWork: false,
@@ -290,6 +547,11 @@ export function createInitialState(seed: number = BALANCE.DEFAULT_SEED, demoMode
     firstNotificationSpawned: false,
     reboundWindowSec: 0,
     reboundPending: false,
+    dismissHoldTargetId: null,
+    dismissHoldSec: 0,
+    mentorDeadlineSpawned: false,
+    rubricUpdateSpawned: false,
+    activeMessage: null,
 
     feedStartMin: BALANCE.DAY_START_MIN,
     feedCardIndex: 0,
@@ -298,6 +560,9 @@ export function createInitialState(seed: number = BALANCE.DEFAULT_SEED, demoMode
     putItDownHoldSec: 0,
     isHoldingPutItDown: false,
     feedFromFinalDecision: false,
+    feedFromTemptingOffer: false,
+    feedEnergyBoostGiven: 0,
+    feedFocusBoostGiven: 0,
     reveal: null,
 
     finalDecisionShown: false,
@@ -309,8 +574,12 @@ export function createInitialState(seed: number = BALANCE.DEFAULT_SEED, demoMode
     timeline: [],
     feedEntries: 0,
     feedReboundEntries: 0,
+    feedOfferEntries: 0,
     totalFeedGameMin: 0,
     distractionsResisted: 0,
+    importantHandled: 0,
+    importantMissed: 0,
+    importantMissedReasons: [],
     notificationsIgnoredToBuzz: 0,
     taskSwitches: 0,
     breaksTaken: 0,
@@ -366,7 +635,6 @@ function tickFeed(state: GameState, dt: number): GameState {
   }
 
   if (nextMin >= BALANCE.DAY_END_MIN) {
-    // Still show the Reveal gut punch before going to Results
     return buildRevealAndExitFeed({ ...next, endedByMidnight: true });
   }
 
@@ -419,6 +687,23 @@ function tickDesk(state: GameState, dt: number): GameState {
 
   const silenceActive = next.focusModeRemainingSec > 0 || next.phoneAwayRemainingSec > 0;
 
+  // Hold-to-dismiss progress (grows longer as focus drops)
+  if (next.dismissHoldTargetId !== null) {
+    const exists = next.notifications.some((n) => n.id === next.dismissHoldTargetId);
+    if (!exists) {
+      next.dismissHoldTargetId = null;
+      next.dismissHoldSec = 0;
+    } else {
+      const holdRequired = getDismissHoldSec(next.focus);
+      next.dismissHoldSec = Math.min(holdRequired, next.dismissHoldSec + dt);
+      if (next.dismissHoldSec >= holdRequired) {
+        next = finalizeDismissNotification(next, next.dismissHoldTargetId);
+      }
+    }
+  } else if (next.dismissHoldSec > 0) {
+    next.dismissHoldSec = Math.max(0, next.dismissHoldSec - dt * 3);
+  }
+
   // Refocus timer after switching tasks
   if (next.refocusRemainingSec > 0) {
     next.refocusRemainingSec = Math.max(0, next.refocusRemainingSec - dt);
@@ -430,6 +715,7 @@ function tickDesk(state: GameState, dt: number): GameState {
     : undefined;
   const canWork =
     next.isHoldingWork &&
+    next.dismissHoldTargetId === null &&
     next.refocusRemainingSec <= 0 &&
     Boolean(selectedTask && !selectedTask.completed);
 
@@ -519,10 +805,17 @@ function tickDesk(state: GameState, dt: number): GameState {
       next = withCue(next, { type: 'notif_buzz', id: newlyBuzzedId });
     }
 
-    // Spawn scheduled notifications
-    next.nextNotificationInSec -= dt;
-    if (next.nextNotificationInSec <= 0) {
-      next = spawnNotification(next);
+    // Spawn the 2 important notifications at their scheduled day moments
+    if (!next.mentorDeadlineSpawned && nextMin >= BALANCE.IMPORTANT_MENTOR_MIN) {
+      next = spawnImportantNotification(next, 'mentor_deadline');
+    } else if (!next.rubricUpdateSpawned && nextMin >= BALANCE.IMPORTANT_RUBRIC_MIN) {
+      next = spawnImportantNotification(next, 'rubric_update');
+    } else {
+      // Spawn scheduled regular notifications
+      next.nextNotificationInSec -= dt;
+      if (next.nextNotificationInSec <= 0) {
+        next = spawnNotification(next);
+      }
     }
   }
 
@@ -538,6 +831,8 @@ function tickDesk(state: GameState, dt: number): GameState {
         screen: 'decision',
         previousScreen: 'decision',
         isHoldingWork: false,
+        dismissHoldTargetId: null,
+        dismissHoldSec: 0,
         finalDecisionShown: true,
       },
       { type: 'final_decision' }
@@ -569,7 +864,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'PLAY_AGAIN': {
-      const fresh = createInitialState(state.seed, state.demoMode, state.tasks);
+      const fresh = createInitialState(state.seed, state.demoMode, state.baseTasks);
       return withCue(
         {
           ...fresh,
@@ -605,10 +900,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           isHoldingWork: false,
           isHoldingPutItDown: false,
           putItDownHoldSec: 0,
+          dismissHoldTargetId: null,
+          dismissHoldSec: 0,
         };
       }
       if (
         state.screen === 'game' ||
+        state.screen === 'message' ||
         state.screen === 'feed' ||
         state.screen === 'reveal' ||
         state.screen === 'decision' ||
@@ -621,6 +919,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           isHoldingWork: false,
           isHoldingPutItDown: false,
           putItDownHoldSec: 0,
+          dismissHoldTargetId: null,
+          dismissHoldSec: 0,
         };
       }
       return state;
@@ -629,6 +929,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'FORCE_PAUSE': {
       if (
         state.screen === 'game' ||
+        state.screen === 'message' ||
         state.screen === 'feed' ||
         state.screen === 'reveal' ||
         state.screen === 'decision' ||
@@ -641,6 +942,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           isHoldingWork: false,
           isHoldingPutItDown: false,
           putItDownHoldSec: 0,
+          dismissHoldTargetId: null,
+          dismissHoldSec: 0,
         };
       }
       return state;
@@ -654,6 +957,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         isHoldingWork: false,
         isHoldingPutItDown: false,
         putItDownHoldSec: 0,
+        dismissHoldTargetId: null,
+        dismissHoldSec: 0,
       };
     }
 
@@ -702,7 +1007,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (action.holding && (!state.selectedTaskId || state.breakRemainingSec > 0)) {
         return state;
       }
-      return { ...state, isHoldingWork: action.holding };
+      return {
+        ...state,
+        isHoldingWork: action.holding,
+        dismissHoldTargetId: action.holding ? null : state.dismissHoldTargetId,
+        dismissHoldSec: action.holding ? 0 : state.dismissHoldSec,
+      };
     }
 
     case 'USE_TWO_MINUTE_START': {
@@ -787,6 +1097,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         breakCooldownSec: BALANCE.CONTROLLED_BREAK_COOLDOWN_SEC,
         breaksTaken: state.breaksTaken + 1,
         isHoldingWork: false,
+        dismissHoldTargetId: null,
+        dismissHoldSec: 0,
         tasks: nextTasks,
         timeline: appendTimeline(state.timeline, 'break', startMin, endMin),
       };
@@ -803,58 +1115,97 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (state.screen !== 'game' || state.breakRemainingSec > 0) return state;
       if (state.phoneAwayUsed) return state;
 
-      const cleared = state.notifications.length;
-      const nextStreak = state.streak + (cleared > 0 ? 1 : 0);
+      let next: GameState = {
+        ...state,
+        phoneAwayUsed: true,
+        phoneAwayRemainingSec: BALANCE.PHONE_AWAY_SILENCE_SEC,
+        dismissHoldTargetId: null,
+        dismissHoldSec: 0,
+        onboardingStep:
+          state.onboardingStep === 'dismiss_notif' ? 'done' : state.onboardingStep,
+      };
 
-      return withCue(
-        withToast(
-          {
-            ...state,
-            phoneAwayUsed: true,
-            phoneAwayRemainingSec: BALANCE.PHONE_AWAY_SILENCE_SEC,
-            notifications: [],
-            distractionsResisted: state.distractionsResisted + cleared,
-            streak: nextStreak,
-            longestStreak: Math.max(state.longestStreak, nextStreak),
-            onboardingStep:
-              state.onboardingStep === 'dismiss_notif' ? 'done' : state.onboardingStep,
-          },
-          'Phone away — 20s of silence',
-          2.2
-        ),
-        { type: 'ability_phone_away' }
-      );
+      let missedImportantCount = 0;
+      let ordinaryCleared = 0;
+
+      for (const notif of state.notifications) {
+        if (notif.importantKind) {
+          missedImportantCount += 1;
+          next = applyMissedImportantPenalty(next, notif).state;
+        } else {
+          ordinaryCleared += 1;
+        }
+      }
+
+      next.notifications = [];
+      next.distractionsResisted += ordinaryCleared;
+
+      const toast =
+        missedImportantCount > 0
+          ? `Phone away — 20s silence (${missedImportantCount} important ${missedImportantCount === 1 ? 'update' : 'updates'} missed!)`
+          : 'Phone away — 20s of silence';
+
+      return withCue(withToast(next, toast, missedImportantCount > 0 ? 3.2 : 2.2), {
+        type: 'ability_phone_away',
+      });
     }
 
-    case 'DISMISS_NOTIFICATION': {
+    case 'START_DISMISS_HOLD': {
       if (state.screen !== 'game' || state.notifications.length === 0) return state;
-      const targetIndex =
-        action.id !== undefined
-          ? state.notifications.findIndex((n) => n.id === action.id)
-          : state.notifications.length - 1;
-      if (targetIndex < 0) return state;
+      const top = state.notifications[state.notifications.length - 1];
+      const targetId = action.id !== undefined ? action.id : top.id;
+      if (!state.notifications.some((n) => n.id === targetId)) return state;
+      if (state.dismissHoldTargetId === targetId) return state;
+      return {
+        ...state,
+        dismissHoldTargetId: targetId,
+        dismissHoldSec: 0,
+        isHoldingWork: false,
+      };
+    }
 
-      const nextNotifications = state.notifications.filter((_, idx) => idx !== targetIndex);
-      const nextStreak = state.streak + 1;
+    case 'STOP_DISMISS_HOLD': {
+      if (state.dismissHoldTargetId === null && state.dismissHoldSec === 0) return state;
+      return {
+        ...state,
+        dismissHoldTargetId: null,
+        dismissHoldSec: 0,
+      };
+    }
 
-      return withCue(
-        {
-          ...state,
-          notifications: nextNotifications,
-          distractionsResisted: state.distractionsResisted + 1,
-          streak: nextStreak,
-          longestStreak: Math.max(state.longestStreak, nextStreak),
-          focus: clamp(state.focus + BALANCE.FOCUS_DISMISS_BONUS, BALANCE.FOCUS_MIN, BALANCE.FOCUS_MAX),
-          onboardingStep:
-            state.onboardingStep === 'dismiss_notif' ? 'done' : state.onboardingStep,
-        },
-        { type: 'notif_dismiss' }
-      );
+    case 'OPEN_NOTIFICATION': {
+      if (state.screen !== 'game' || state.notifications.length === 0) return state;
+      const notif =
+        action.notificationId !== undefined
+          ? state.notifications.find((n) => n.id === action.notificationId)
+          : state.notifications[state.notifications.length - 1];
+      if (!notif) return state;
+
+      if (notif.importantKind) {
+        return openImportantMessage(state, notif);
+      }
+
+      return enterFeed(state, notif.id, false, Boolean(notif.isTemptingOffer));
+    }
+
+    case 'CLOSE_MESSAGE': {
+      if (state.screen !== 'message') return state;
+      return {
+        ...state,
+        screen: 'game',
+        previousScreen: 'game',
+        activeMessage: null,
+      };
+    }
+
+    case 'OPEN_FEED_FROM_MESSAGE': {
+      if (state.screen !== 'message') return state;
+      return enterFeed(state, undefined, false, isTemptingState(state.energy, state.focus));
     }
 
     case 'ENTER_FEED': {
       if (state.screen !== 'game') return state;
-      return enterFeed(state, action.notificationId, false);
+      return enterFeed(state, action.notificationId, false, Boolean(action.fromOffer));
     }
 
     case 'SWIPE_FEED': {
@@ -938,7 +1289,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           finalDecisionShown: true,
         },
         undefined,
-        true
+        true,
+        false
       );
     }
   }

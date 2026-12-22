@@ -63,9 +63,11 @@ export function RevealScreen({ reveal, endedByMidnight, onContinue }: RevealScre
         )}
 
         <p className="text-xs text-slate-300">
-          {reveal.cardsSwiped === 0
-            ? 'Even before swiping, the Feed kept pulling your clock forward.'
-            : `You swiped ${reveal.cardsSwiped} ${reveal.cardsSwiped === 1 ? 'card' : 'cards'} while the day ran at 4× speed.`}
+          {reveal.fromTemptingOffer
+            ? `That "quick break" gave you +${reveal.energyBoostGiven} energy and +${reveal.focusBoostGiven} focus — then took ${lostLabel} and drained focus at the end.`
+            : reveal.cardsSwiped === 0
+              ? 'Even before swiping, the Feed kept pulling your clock forward.'
+              : `You swiped ${reveal.cardsSwiped} ${reveal.cardsSwiped === 1 ? 'card' : 'cards'} while the day ran at 4× speed.`}
         </p>
 
         <button
