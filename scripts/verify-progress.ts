@@ -78,7 +78,7 @@ const legacyV1Save = {
   equipped: { desk: 'ocean', plant: 'sprout', phone: 'lime', light: 'warm', effect: 'dust' },
 };
 const migrated = loadProgress(() => JSON.stringify(legacyV1Save));
-assert.equal(migrated.version, 2);
+assert.equal(migrated.version, 3);
 assert.equal(migrated.coins, 135, 'Migration must preserve coins');
 assert.deepEqual(migrated.owned, legacyV1Save.owned, 'Migration must preserve owned cosmetics');
 assert.deepEqual(migrated.equipped, legacyV1Save.equipped, 'Migration must preserve equipped cosmetics');
@@ -258,4 +258,4 @@ for (const scenario of scenarios.keys()) {
   assert.ok(replay.tasks.every((t) => !t.completed && t.progress === 0));
 }
 
-console.log('Progress v2 migration, quest rewards, idempotency, streak, storage, and scenario assertions passed.');
+console.log('Progress v1/v2->v3 migration, quest rewards, idempotency, streak, storage, and scenario assertions passed.');

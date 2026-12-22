@@ -27,15 +27,20 @@ export interface QuestHistoryEntry {
 }
 
 export interface Progress {
-  version: 2;
+  version: 3;
   coins: number;
 
-  // Legacy simulation fields preserved cleanly from v1 saves (separate from Focus Quest streak!)
+  // Legacy simulation fields preserved cleanly from v1/v2 saves (separate from Focus Quest streak!)
   streak: number;
   lastDay: number | null;
   paidRuns: number;
   challenged: boolean;
   runs: number;
+
+  // Escape the Day game mode
+  gamesPlayed: number;
+  bestGameScore: number;
+  awardedGameRunIds: string[];
 
   // Real Focus Quest progression
   questStreak: number;
@@ -52,13 +57,16 @@ export interface Progress {
 
 export function initialProgress(): Progress {
   return {
-    version: 2,
+    version: 3,
     coins: 0,
     streak: 0,
     lastDay: null,
     paidRuns: 0,
     challenged: false,
     runs: 0,
+    gamesPlayed: 0,
+    bestGameScore: 0,
+    awardedGameRunIds: [],
     questStreak: 0,
     questLastDay: null,
     totalQuests: 0,
@@ -132,10 +140,7 @@ function validCommon(p: Record<string, unknown>): boolean {
   );
 }
 
-function validV2(value: unknown): value is Progress {
-  if (!value || typeof value !== 'object') return false;
-  const p = value as Record<string, unknown>;
-  if (p.version !== 2 || !validCommon(p)) return false;
+function validV2Fields(p: Record<string, unknown>): boolean {
   if (
     ![p.questStreak, p.totalQuests, p.honestCheckIns].every(
       (n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n < 1e9
@@ -161,42 +166,105 @@ function validV2(value: unknown): value is Progress {
   return true;
 }
 
-function migrateV1(value: unknown): Progress | null {
+function validV3(value: unknown): value is Progress {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Record<string, unknown>;
+  if (p.version !== 3 || !validCommon(p) || !validV2Fields(p)) return false;
+  if (
+    ![p.gamesPlayed, p.bestGameScore].every(
+      (n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n < 1e9
+    )
+  ) {
+    return false;
+  }
+  if (!Array.isArray(p.awardedGameRunIds) || !p.awardedGameRunIds.every((id) => typeof id === 'string')) {
+    return false;
+  }
+  return true;
+}
+
+function migrateToV3(value: unknown): Progress | null {
   if (!value || typeof value !== 'object') return null;
   const p = value as Record<string, unknown>;
-  if (p.version !== 1 || !validCommon(p)) return null;
-  // Preserve coins, owned/equipped cosmetics, legacy unlocked badges, and legacy run stats.
-  // Focus Quest streak starts cleanly at 0 (never inflated by legacy simulation runs).
-  return {
-    version: 2,
-    coins: p.coins as number,
-    streak: p.streak as number,
-    lastDay: p.lastDay as number | null,
-    paidRuns: p.paidRuns as number,
-    challenged: p.challenged as boolean,
-    runs: p.runs as number,
-    questStreak: 0,
-    questLastDay: null,
-    totalQuests: 0,
-    honestCheckIns: 0,
-    awardedQuestIds: [],
-    questHistory: [],
-    unlocked: [...(p.unlocked as string[])],
-    owned: [...(p.owned as string[])],
-    equipped: { ...(p.equipped as Record<Slot, string>) },
-  };
+  if (p.version === 2 && validCommon(p) && validV2Fields(p)) {
+    return {
+      version: 3,
+      coins: p.coins as number,
+      streak: p.streak as number,
+      lastDay: p.lastDay as number | null,
+      paidRuns: p.paidRuns as number,
+      challenged: p.challenged as boolean,
+      runs: p.runs as number,
+      gamesPlayed: 0,
+      bestGameScore: 0,
+      awardedGameRunIds: [],
+      questStreak: p.questStreak as number,
+      questLastDay: p.questLastDay as number | null,
+      totalQuests: p.totalQuests as number,
+      honestCheckIns: p.honestCheckIns as number,
+      awardedQuestIds: [...(p.awardedQuestIds as string[])],
+      questHistory: [...(p.questHistory as QuestHistoryEntry[])],
+      unlocked: [...(p.unlocked as string[])],
+      owned: [...(p.owned as string[])],
+      equipped: { ...(p.equipped as Record<Slot, string>) },
+    };
+  }
+  if (p.version === 1 && validCommon(p)) {
+    // Preserve coins, owned/equipped cosmetics, legacy unlocked badges, and legacy run stats.
+    return {
+      version: 3,
+      coins: p.coins as number,
+      streak: p.streak as number,
+      lastDay: p.lastDay as number | null,
+      paidRuns: p.paidRuns as number,
+      challenged: p.challenged as boolean,
+      runs: p.runs as number,
+      gamesPlayed: 0,
+      bestGameScore: 0,
+      awardedGameRunIds: [],
+      questStreak: 0,
+      questLastDay: null,
+      totalQuests: 0,
+      honestCheckIns: 0,
+      awardedQuestIds: [],
+      questHistory: [],
+      unlocked: [...(p.unlocked as string[])],
+      owned: [...(p.owned as string[])],
+      equipped: { ...(p.equipped as Record<Slot, string>) },
+    };
+  }
+  return null;
 }
 
 export function loadProgress(get: () => string | null = () => localStorage.getItem(key)): Progress {
   try {
     const value: unknown = JSON.parse(get() ?? 'null');
-    if (validV2(value)) return value;
-    const migrated = migrateV1(value);
+    if (validV3(value)) return value;
+    const migrated = migrateToV3(value);
     if (migrated) return migrated;
   } catch {
     // Private mode or malformed JSON falls back safely.
   }
   return initialProgress();
+}
+
+export function finishEscapeRun(
+  p: Progress,
+  input: { runId: string; score: number; coinsEarned: number; demoMode: boolean }
+): { next: Progress; awarded: boolean } {
+  if (input.demoMode || p.awardedGameRunIds.includes(input.runId)) {
+    return { next: p, awarded: false };
+  }
+  return {
+    awarded: true,
+    next: {
+      ...p,
+      coins: p.coins + Math.max(0, Math.round(input.coinsEarned)),
+      gamesPlayed: p.gamesPlayed + 1,
+      bestGameScore: Math.max(p.bestGameScore, Math.round(input.score)),
+      awardedGameRunIds: [...p.awardedGameRunIds, input.runId].slice(-200),
+    },
+  };
 }
 
 export function saveProgress(p: Progress): boolean {

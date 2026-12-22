@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { soundEngine } from './audio/soundEngine';
+import { EscapeGame } from './components/EscapeGame';
 import { HowItWorksModal } from './components/HowItWorksModal';
 import { LandingScreen } from './components/LandingScreen';
 import { ProgressDialog } from './components/Progress';
 import { QuestFlow, type CompletedQuestSummary } from './components/QuestFlow';
 import { Room } from './components/Room';
-import { StoryScreen } from './components/StoryScreen';
+import { ESCAPE_BALANCE } from './config/escapeBalance';
+import { createEscapeState, type EscapeState } from './game/escape';
 import {
   currentQuestStreak,
+  finishEscapeRun,
   finishQuest,
   initialProgress,
   loadIntroSeen,
@@ -25,15 +28,22 @@ import {
   type QuestOutcome,
 } from './game/quest';
 import { getDayBand, loadMuted, saveMuted } from './game/selectors';
-import { createStoryState, type StoryState } from './game/story';
 import { useActivityTracker } from './hooks/useActivityTracker';
 import { MotionContext, useSystemMotion } from './hooks/useReducedMotion';
 
-type AppView = 'landing' | 'story' | 'quest';
+type AppView = 'landing' | 'escape' | 'quest';
+
+function readDemoFlag(): boolean {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).get('demo') === '1';
+}
 
 export function App() {
+  const [demoMode, setDemoMode] = useState<boolean>(readDemoFlag);
   const [view, setView] = useState<AppView>('landing');
-  const [story, setStory] = useState<StoryState>(() => createStoryState('internship'));
+  const [game, setGame] = useState<EscapeState>(() =>
+    createEscapeState('exam', ESCAPE_BALANCE.DEMO_SEED, readDemoFlag())
+  );
   const [progress, setProgress] = useState<Progress>(() => loadProgress());
   const [savedProgressOk, setSavedProgressOk] = useState(true);
   const [activeQuest, setActiveQuest] = useState<ActiveQuest | null>(() => loadActiveQuest());
@@ -43,10 +53,8 @@ export function App() {
   const [panel, setPanel] = useState<'Progress' | 'Shop' | 'Activity' | null>(null);
   const [introOpen, setIntroOpen] = useState(false);
   const [introSource, setIntroSource] = useState<'auto' | 'manual'>('auto');
-  const [pendingAfterIntro, setPendingAfterIntro] = useState<'story' | 'quest' | null>(null);
 
-  const inFeed = view === 'story' && story.phase === 'feed';
-  // Don't mark user "idle" while actively working away from screen during a Focus Quest
+  const inFeed = view === 'escape' && game.phase === 'feed';
   const trackIdle = view !== 'quest' || !activeQuest || activeQuest.status !== 'running';
   const { activity, logEvent, resetActivity } = useActivityTracker(inFeed, trackIdle);
 
@@ -78,11 +86,8 @@ export function App() {
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === 'scroll_trap_progress_v1') {
-        setProgress(loadProgress());
-      } else if (e.key === 'scroll_trap_active_quest_v1') {
-        setActiveQuest(loadActiveQuest());
-      }
+      if (e.key === 'scroll_trap_progress_v1') setProgress(loadProgress());
+      else if (e.key === 'scroll_trap_active_quest_v1') setActiveQuest(loadActiveQuest());
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -96,17 +101,20 @@ export function App() {
     saveMuted(next);
   };
 
-  const handlePlayStoryClick = () => {
+  const launchEscapePicker = () => {
+    logEvent('Opened Escape the Day', 'focused');
+    setGame(createEscapeState('exam', ESCAPE_BALANCE.DEMO_SEED, demoMode));
+    setView('escape');
+  };
+
+  const handlePlayEscapeClick = () => {
     soundEngine.unlock();
     if (!loadIntroSeen()) {
       setIntroSource('auto');
-      setPendingAfterIntro('story');
       setIntroOpen(true);
       return;
     }
-    logEvent('Started distraction story', 'focused');
-    setStory(createStoryState('internship'));
-    setView('story');
+    launchEscapePicker();
   };
 
   const handleStartQuestClick = () => {
@@ -116,19 +124,23 @@ export function App() {
     setView('quest');
   };
 
-  const handleFinishIntro = (destination: 'story' | 'quest') => {
-    saveIntroSeen();
-    setIntroOpen(false);
-    setPendingAfterIntro(null);
-    if (destination === 'story') {
-      logEvent('Started distraction story', 'focused');
-      setStory(createStoryState('internship'));
-      setView('story');
-    } else {
-      setCompletedQuest(null);
-      setView('quest');
-    }
-  };
+  const handleEscapeRunFinished = useCallback(
+    (finishedGame: EscapeState, score: number, coinsEarned: number) => {
+      const latest = loadProgress();
+      const { next } = finishEscapeRun(latest, {
+        runId: finishedGame.runId,
+        score,
+        coinsEarned,
+        demoMode: finishedGame.demoMode,
+      });
+      updateProgress(next);
+      logEvent(
+        `Finished Escape the Day (${score} pts${finishedGame.demoMode ? ', demo' : ''})`,
+        'focused'
+      );
+    },
+    [updateProgress, logEvent]
+  );
 
   const handleSubmitQuestCheckIn = (
     quest: ActiveQuest,
@@ -136,7 +148,30 @@ export function App() {
     distraction: QuestDistraction | null
   ) => {
     soundEngine.unlock();
+    const isDemoQuest = quest.id.startsWith('demo_');
     const actualMs = outcome === 'early_exit' ? quest.elapsedMs : quest.durationMs;
+
+    if (isDemoQuest) {
+      updateActiveQuest(null);
+      setCompletedQuest({
+        task: `${quest.task} (Demo preview)`,
+        firstStep: quest.firstStep,
+        plannedMin: quest.durationMin,
+        actualMs,
+        outcome,
+        distraction,
+        receipt: {
+          alreadyAwarded: true,
+          totalCoins: 0,
+          lines: [],
+          streakIncremented: false,
+          streakReset: false,
+          newQuestStreak: currentQuestStreak(loadProgress(), localDay()),
+        },
+      });
+      return;
+    }
+
     const latestProgress = loadProgress();
     const { next, receipt } = finishQuest(
       latestProgress,
@@ -194,7 +229,7 @@ export function App() {
     <>
       {motionControl}
       <p className="text-xs text-slate-300">
-        Activity tracking measures only tab visibility and in-app Feed time locally in this browser. Focus Coins, cosmetics, and Focus Quests are stored locally.
+        Activity tracking observes only tab visibility and in-app Feed time locally in this browser. It cannot monitor other apps or off-screen productivity.
       </p>
       {!savedProgressOk && (
         <p className="text-xs text-amber-200">
@@ -207,7 +242,7 @@ export function App() {
         onClick={() => {
           if (
             window.confirm(
-              'Reset Focus Coins, quest history, activity log, achievements, and cosmetics? Your audio and motion settings stay.'
+              'Reset Focus Coins, game scores, quest history, activity log, achievements, and cosmetics? Audio and motion settings stay.'
             )
           ) {
             updateProgress(initialProgress());
@@ -222,7 +257,7 @@ export function App() {
     </>
   );
 
-  const roomBand = view === 'story' ? getDayBand(story.gameMinutes) : 'morning';
+  const roomBand = view === 'escape' ? getDayBand(game.gameMinutes) : 'morning';
   const screenTag = inFeed ? 'feed' : view === 'landing' ? 'landing' : 'game';
 
   return (
@@ -244,17 +279,19 @@ export function App() {
             <LandingScreen
               coins={progress.coins}
               questStreak={currentQuestStreak(progress, localDay())}
+              bestGameScore={progress.bestGameScore}
+              demoMode={demoMode}
               muted={muted}
               hasActiveQuest={Boolean(activeQuest)}
               activity={activity}
-              onPlayStory={handlePlayStoryClick}
+              onPlayEscape={handlePlayEscapeClick}
               onStartQuest={handleStartQuestClick}
+              onToggleDemo={() => setDemoMode((d) => !d)}
               onOpenProgress={() => setPanel('Progress')}
               onOpenActivity={() => setPanel('Activity')}
               onOpenShop={() => setPanel('Shop')}
               onOpenHowToPlay={() => {
                 setIntroSource('manual');
-                setPendingAfterIntro('story');
                 setIntroOpen(true);
               }}
               onToggleMute={handleToggleMute}
@@ -262,12 +299,12 @@ export function App() {
             />
           )}
 
-          {view === 'story' && (
-            <StoryScreen
-              story={story}
-              activity={activity}
+          {view === 'escape' && (
+            <EscapeGame
+              game={game}
               muted={muted}
-              onChangeStory={setStory}
+              onChange={setGame}
+              onRunFinished={handleEscapeRunFinished}
               onLogEvent={logEvent}
               onToggleMute={handleToggleMute}
               onStartQuest={handleStartQuestClick}
@@ -275,7 +312,9 @@ export function App() {
               onPlayCue={(type) => {
                 soundEngine.unlock();
                 if (type === 'feed_swipe') {
-                  soundEngine.playCue({ type: 'feed_swipe', count: story.feedCardsSwiped + 1 });
+                  soundEngine.playCue({ type: 'feed_swipe', count: game.feedSwipesThisVisit + 1 });
+                } else if (type === 'task_complete') {
+                  soundEngine.playCue({ type: 'task_complete', taskId: 'bug' });
                 } else {
                   soundEngine.playCue({ type });
                 }
@@ -288,6 +327,7 @@ export function App() {
               activeQuest={activeQuest}
               completedSummary={completedQuest}
               activity={activity}
+              demoMode={demoMode}
               muted={muted}
               storageAvailable={storageOk}
               onUpdateActiveQuest={updateActiveQuest}
@@ -314,17 +354,18 @@ export function App() {
 
         <HowItWorksModal
           open={introOpen}
-          primaryLabel={pendingAfterIntro === 'quest' ? 'Start a Focus Quest' : 'Play the Story'}
           onSkip={() => {
             saveIntroSeen();
             setIntroOpen(false);
-            if (introSource === 'auto' && pendingAfterIntro === 'story') {
-              setStory(createStoryState('internship'));
-              setView('story');
+            if (introSource === 'auto') {
+              launchEscapePicker();
             }
-            setPendingAfterIntro(null);
           }}
-          onContinue={() => handleFinishIntro(pendingAfterIntro ?? 'story')}
+          onContinue={() => {
+            saveIntroSeen();
+            setIntroOpen(false);
+            launchEscapePicker();
+          }}
         />
       </div>
     </MotionContext.Provider>

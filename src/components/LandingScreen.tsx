@@ -5,16 +5,18 @@ import { Dialog } from './Dialog';
 import { LiveActivityBar } from './LiveActivityBar';
 import { Coin } from './Progress';
 import { SoundToggle } from './SoundToggle';
-import { TiltCard } from './TiltCard';
 
 interface LandingScreenProps {
   coins: number;
   questStreak: number;
+  bestGameScore: number;
+  demoMode: boolean;
   muted: boolean;
   hasActiveQuest: boolean;
   activity: LiveActivityState;
-  onPlayStory: () => void;
+  onPlayEscape: () => void;
   onStartQuest: () => void;
+  onToggleDemo: () => void;
   onOpenProgress: () => void;
   onOpenActivity: () => void;
   onOpenShop: () => void;
@@ -26,11 +28,14 @@ interface LandingScreenProps {
 export function LandingScreen({
   coins,
   questStreak,
+  bestGameScore,
+  demoMode,
   muted,
   hasActiveQuest,
   activity,
-  onPlayStory,
+  onPlayEscape,
   onStartQuest,
+  onToggleDemo,
   onOpenProgress,
   onOpenActivity,
   onOpenShop,
@@ -42,7 +47,6 @@ export function LandingScreen({
 
   return (
     <main className="flex min-h-[100dvh] w-full flex-col justify-between px-4 py-4 sm:px-6 lg:px-10">
-      {/* Top Bar — compact, never overflows 360px */}
       <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <button
@@ -95,51 +99,53 @@ export function LandingScreen({
         </nav>
       </header>
 
-      {/* Main 3D Hero */}
-      <section className="mx-auto my-auto grid w-full max-w-6xl items-center gap-8 py-6 lg:grid-cols-12">
-        <div className="flex flex-col items-center text-center lg:col-span-6 lg:items-start lg:text-left">
-          <div className="wordmark">
-            <h1>
-              Scroll <span>Trap</span>
-            </h1>
-            <svg viewBox="0 0 50 55" aria-hidden="true">
-              <path d="M5 26L9 6M20 31L36 13M28 46L45 42" stroke="#ffce68" strokeLinecap="round" strokeWidth="8" />
-            </svg>
-            <p>Escape the Feed</p>
-          </div>
-
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-200 sm:text-base">
-            Play a short distraction challenge, then complete a real focus quest.
-          </p>
-
-          <div className="mt-6 flex w-full max-w-sm flex-col gap-3">
-            <button type="button" className="btn-3d-primary w-full text-base sm:text-lg" onClick={onPlayStory}>
-              <Play fill="currentColor" size={20} />
-              <span>Play the Story</span>
-            </button>
-
-            <button type="button" className="btn-3d-secondary w-full text-sm sm:text-base" onClick={onStartQuest}>
-              <Target size={18} className="text-done" />
-              <span>{hasActiveQuest ? 'Resume Focus Quest' : 'Start a Focus Quest'}</span>
-            </button>
-          </div>
+      <section className="mx-auto my-auto flex w-full max-w-6xl flex-col items-center py-8 text-center lg:items-start lg:text-left">
+        <div className="wordmark">
+          <h1>
+            Scroll <span>Trap</span>
+          </h1>
+          <svg viewBox="0 0 50 55" aria-hidden="true">
+            <path d="M5 26L9 6M20 31L36 13M28 46L45 42" stroke="#ffce68" strokeLinecap="round" strokeWidth="8" />
+          </svg>
+          <p>Escape the Feed</p>
         </div>
 
-        {/* Right column: Floating 3D live activity panel on desktop, stacked cleanly on mobile */}
-        <div className="mx-auto w-full max-w-md lg:col-span-6 lg:ml-auto lg:mr-0">
-          <TiltCard intensity={6}>
-            <LiveActivityBar activity={activity} />
-          </TiltCard>
+        <p className="mt-2 max-w-md text-base leading-relaxed text-slate-100 sm:text-lg">
+          Can you finish your goal before the feed steals your day?
+        </p>
+
+        <div className="mt-6 flex w-full max-w-sm flex-col gap-3">
+          <button type="button" className="btn-3d-primary w-full text-base sm:text-lg" onClick={onPlayEscape}>
+            <Play fill="currentColor" size={20} />
+            <span>Play Escape the Day</span>
+          </button>
+
+          <button type="button" className="btn-3d-secondary w-full text-sm sm:text-base" onClick={onStartQuest}>
+            <Target size={18} className="text-done" />
+            <span>{hasActiveQuest ? 'Resume Focus Quest' : 'Start a Focus Quest'}</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={demoMode}
+            onClick={onToggleDemo}
+            className={`mx-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${
+              demoMode
+                ? 'border-amber-300 bg-amber-500/20 text-time'
+                : 'border-slate-600/70 bg-slate-900/55 text-slate-300 hover:border-slate-400'
+            }`}
+          >
+            <span>{demoMode ? 'Demo Mode ON (fixed seed, no rewards)' : 'Enable Demo Mode (?demo=1)'}</span>
+          </button>
         </div>
       </section>
 
       <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 pb-1 text-xs text-slate-300">
         <span>
-          {questStreak > 0
-            ? `Focus Quest streak: ${questStreak} ${questStreak === 1 ? 'day' : 'days'}`
-            : 'Simulated story · Self-reported real quests'}
+          {bestGameScore > 0 ? `Best run: ${bestGameScore} pts` : '60–90s playable game'}
+          {questStreak > 0 ? ` · Quest streak: ${questStreak}d` : ''}
         </span>
-        <span className="text-slate-400">Local browser tracking · No login</span>
+        <span className="text-slate-400">Simulated game · Optional self-reported real quests</span>
       </footer>
 
       {settingsOpen && (

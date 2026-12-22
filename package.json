@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "verify:progress": "tsx scripts/verify-progress.ts",
     "verify:story-quest": "tsx scripts/verify-story-quest.ts",
+    "verify:escape": "tsx scripts/verify-escape.ts",
     "verify:tracker": "tsx scripts/verify-tracker.ts",
     "verify:bots": "tsx scripts/verify-bots.ts"
   },

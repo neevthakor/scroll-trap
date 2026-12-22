@@ -1,0 +1,30 @@
+export const ESCAPE_BALANCE = {
+  DEMO_SEED: 20261222,
+  START_FOCUS: 80,
+  START_ENERGY: 85,
+
+  // Simulated clock costs (minutes)
+  READ_MESSAGE_COST_MIN: 10,
+  DISMISS_COST_MIN: 0,
+  CHALLENGE_WRONG_COST_MIN: 10,
+  CHALLENGE_WRONG_FOCUS_COST: 8,
+  CHALLENGE_WIN_ENERGY_COST: 10,
+  FEED_PASSIVE_MIN_PER_SEC: 18, // clearly labelled SIMULATED time
+  FEED_SWIPE_COST_MIN: 15,      // each extra swipe adds visible simulated minutes
+  FEED_FOCUS_COST: 16,
+
+  // Scoring rules (shown transparently on Results + README)
+  SCORE_CHALLENGE_SOLVED: 150,
+  SCORE_FIRST_TRY_BONUS: 40,
+  SCORE_GOAL_ACHIEVED: 250,
+  SCORE_GOAL_PARTIAL: 100,
+  SCORE_IMPORTANT_HANDLED: 100,
+  SCORE_IMPORTANT_MISSED: 80,
+  SCORE_RESTFUL_FINISH: 100,
+  SCORE_FEED_MIN_PENALTY: 2,
+
+  // Coins earned per completed non-demo run
+  COINS_BASE_RUN: 10,
+  COINS_ACHIEVED_BONUS: 15,
+  COINS_PARTIAL_BONUS: 8,
+} as const;

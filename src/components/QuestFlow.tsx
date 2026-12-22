@@ -50,6 +50,7 @@ interface QuestFlowProps {
   activeQuest: ActiveQuest | null;
   completedSummary: CompletedQuestSummary | null;
   activity: LiveActivityState;
+  demoMode: boolean;
   muted: boolean;
   storageAvailable: boolean;
   onUpdateActiveQuest: (next: ActiveQuest | null) => void;
@@ -67,6 +68,7 @@ export function QuestFlow({
   activeQuest,
   completedSummary,
   activity,
+  demoMode,
   muted,
   storageAvailable,
   onUpdateActiveQuest,
@@ -518,10 +520,33 @@ export function QuestFlow({
               </div>
             </div>
 
-            <button type="submit" className="primary w-full min-h-[52px] text-base">
+            <button type="submit" className="btn-3d-primary w-full text-base">
               <Play fill="currentColor" size={19} />
               <span>Start Focus Quest</span>
             </button>
+
+            {demoMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  const preview = startActiveQuest(
+                    validation.cleanTask || 'Demo task preview',
+                    validation.cleanStep || 'Open your file and check line 1',
+                    2
+                  );
+                  onUpdateActiveQuest({
+                    ...preview,
+                    id: `demo_${preview.id}`,
+                    remainingMs: 15_000,
+                    durationMs: 15_000,
+                    elapsedMs: 0,
+                  });
+                }}
+                className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl border border-amber-400/50 bg-amber-500/15 text-xs font-bold text-time hover:bg-amber-500/25"
+              >
+                Demo preview (15s timer · no coins or streak)
+              </button>
+            )}
 
             <p className="text-center text-[11px] text-slate-400">
               Finish the timer + honest check-in to earn +{rewards.questSession} coins (+{rewards.questProgressBonus} progress / +{rewards.questCompletedBonus} completed). Check-ins are self-reported.
